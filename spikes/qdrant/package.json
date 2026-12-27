@@ -1,0 +1,1 @@
+{"name":"spike-qdrant","private":true,"type":"module","dependencies":{"@qdrant/js-client-rest":"1.21.0"}}
