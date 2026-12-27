@@ -1,0 +1,40 @@
+{
+  "name": "@docchat/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript client for a DocChat assistant. No runtime dependencies.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sse": "./src/sse.ts",
+    "./format": "./src/format.ts"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p ."
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./sse": {
+        "types": "./dist/sse.d.ts",
+        "import": "./dist/sse.js"
+      },
+      "./format": {
+        "types": "./dist/format.d.ts",
+        "import": "./dist/format.js"
+      }
+    }
+  }
+}

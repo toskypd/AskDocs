@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fernhollow Cloud — sample website</title>
+    <style>
+      /* Deliberately aggressive site styles: the widget must not be affected by them. */
+      * { font-family: Georgia, serif; color: darkred; }
+      button, input { background: yellow !important; border: 5px dotted green !important; }
+      body { margin: 0; padding: 2rem; max-width: 50rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Fernhollow Cloud</h1>
+    <p>This is a made-up website used to try the chat widget. Ask the assistant in the corner about the documents you uploaded.</p>
+    <p><a href="/pricing.html">Pricing page</a> (the conversation carries over when you change page).</p>
+
+    <!-- Replace the key with a publishable key from Embed, and add this site's origin to Allowed websites. -->
+    <script src="http://localhost:3000/widget.js" data-key="pk_live_REPLACE_WITH_YOUR_KEY" async></script>
+  </body>
+</html>

@@ -1,5 +1,5 @@
 import type { AiClients } from '@docchat/ai';
-import type { DocumentJobData, ServerEnv } from '@docchat/contracts';
+import { type DocumentJobData, emailSignInEnabled, type ServerEnv } from '@docchat/contracts';
 import type { Db } from '@docchat/db';
 import type { SearchIndex } from '@docchat/search';
 import type { FileStorage } from '@docchat/storage';
@@ -48,6 +48,16 @@ export function createApp(deps: AppDeps): Express {
   // Chat routes accept requests from allowed websites (CORS), so they get their own preflight handling.
   app.use('/v1', express.json({ limit: '32kb' }), chatRoutes(deps));
   app.use(express.json({ limit: '100kb' }));
+
+  // Lets the sign-in page show only the methods that are turned on.
+  app.get('/v1/auth-methods', (_req, res) => {
+    res.json({
+      google: Boolean(deps.env.GOOGLE_CLIENT_ID),
+      email: emailSignInEnabled(deps.env),
+      testLogin: deps.env.E2E_TEST_LOGIN && deps.env.NODE_ENV !== 'production',
+      productName: deps.env.PRODUCT_NAME,
+    });
+  });
 
   if (deps.env.E2E_TEST_LOGIN && deps.env.NODE_ENV !== 'production') {
     app.use('/v1/test-login', testLoginRoutes(deps));

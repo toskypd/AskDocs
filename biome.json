@@ -16,7 +16,8 @@
       "!**/*.md",
       "!packages/testkit/fixtures",
       "!evals/corpus",
-      "!evals/results"
+      "!evals/results",
+      "!examples/sample-site"
     ]
   },
   "formatter": {
@@ -52,6 +53,16 @@
           },
           "style": {
             "noNonNullAssertion": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noArrayIndexKey": "off"
           }
         }
       }

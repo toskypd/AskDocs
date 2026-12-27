@@ -1,0 +1,71 @@
+import { resolve } from 'node:path';
+import { expect, test } from '@playwright/test';
+
+const PDF = resolve(import.meta.dirname, '../packages/testkit/fixtures/sample.pdf');
+
+test('owner: sign in, create project, upload PDF, ask, see source, copy embed code', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const email = `owner-${Date.now()}@example.com`;
+  const login = await page.request.post('/v1/test-login', { data: { email } });
+  expect(login.ok()).toBe(true);
+
+  await page.goto('/projects');
+  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByText('No projects yet')).toBeVisible();
+  await page.getByLabel('Project name').fill('Help centre');
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await expect(page.getByRole('heading', { name: 'Help centre' })).toBeVisible();
+
+  await page.getByTestId('file-input').setInputFiles(PDF);
+  const row = page.getByTestId('doc-sample.pdf');
+  await expect(row).toBeVisible();
+  await expect(row.getByTestId('status')).toHaveText('ready', { timeout: 150_000 });
+
+  await page.getByRole('link', { name: 'Test chat' }).click();
+  await page.getByLabel('Your question').fill('How long are refunds available on the Pro plan?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  const answer = page.getByTestId('answer').last();
+  await expect(answer).toContainText('30 days');
+  await expect(answer.getByTestId('sources')).toContainText('sample.pdf');
+
+  await page.getByRole('link', { name: 'Embed' }).click();
+  await page.getByRole('button', { name: 'New publishable key (widget)' }).click();
+  await expect(page.getByTestId('new-key')).toContainText('pk_live_');
+  await expect(page.getByTestId('embed-code')).toHaveValue(
+    /<script src=".*\/widget\.js" data-key="pk_live_[0-9A-Za-z]{32}" async><\/script>/,
+  );
+  await page.getByRole('button', { name: 'Copy embed code' }).click();
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('data-key="pk_live_');
+
+  await page.getByRole('link', { name: 'Conversations' }).click();
+  await expect(page.getByText('Q: How long are refunds available on the Pro plan?')).toBeVisible();
+});
+
+test('owner: every screen works on a phone @phone', async ({ page }) => {
+  await page.request.post('/v1/test-login', { data: { email: `phone-${Date.now()}@example.com` } });
+  await page.goto('/projects');
+  await page.getByLabel('Project name').fill('Phone project');
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await expect(page.getByRole('heading', { name: 'Phone project' })).toBeVisible();
+  for (const tab of ['Test chat', 'Embed', 'Conversations', 'Settings', 'Documents']) {
+    await page.getByRole('link', { name: tab }).click();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `${tab} scrolls sideways`).toBeLessThanOrEqual(1);
+  }
+});
+
+test('owner: keyboard users can reach the main actions with visible focus', async ({ page }) => {
+  await page.request.post('/v1/test-login', { data: { email: `kbd-${Date.now()}@example.com` } });
+  await page.goto('/projects');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  const focused = page.locator(':focus');
+  await expect(focused).toHaveAttribute('id', 'project-name');
+  await page.keyboard.type('Keyboard project');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Keyboard project' })).toBeVisible();
+});

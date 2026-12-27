@@ -1,6 +1,5 @@
 export interface SseEvent {
   event: string;
-  // biome-ignore lint/suspicious/noExplicitAny: test helper, events are asserted field by field
   data: any;
 }
 

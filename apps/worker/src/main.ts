@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { createAiClients, createDocsAiClient } from '@docchat/ai';
 import { EnvError, parseServerEnv } from '@docchat/contracts';
 import { createDb } from '@docchat/db';
@@ -48,12 +49,23 @@ const running = startDocumentWorker(
 );
 logger.info({ aiProvider: ai.provider, collection: search.collection }, 'worker started');
 
+// Optional health endpoint for container orchestrators and tests: 200 while the worker is running.
+const healthPort = Number(process.env.WORKER_HEALTH_PORT);
+const health =
+  Number.isInteger(healthPort) && healthPort > 0
+    ? createServer((req, res) => {
+        const ok = req.url === '/healthz' && running.worker.isRunning();
+        res.writeHead(ok ? 200 : 503, { 'content-type': 'application/json' }).end(JSON.stringify({ ok }));
+      }).listen(healthPort)
+    : undefined;
+
 let stopping = false;
 async function shutdown(signal: string) {
   if (stopping) return;
   stopping = true;
   logger.info({ signal }, 'worker shutting down; finishing active jobs');
   const force = setTimeout(() => process.exit(1), 60_000).unref();
+  health?.close();
   await running.close();
   await connection.quit();
   await db.$disconnect();

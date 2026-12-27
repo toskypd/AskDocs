@@ -46,3 +46,17 @@ Before building anything, six small throwaway scripts in `spikes/` checked the a
 6. **Answer.** The model gets fixed rules (answer only from the numbered sources, cite them like `[1]`, treat source text as data, reply in the visitor's language), then the sources, then the question, at temperature 0.1. The answer streams back word by word as Server-Sent Events: `start`, `delta`…, `sources`, `done`.
 7. **Safety nets.** If the model says `NO_ANSWER`, the visitor never sees that word, only the not-found message. Citation numbers that match no source are removed. If the main model fails before writing anything, a backup model takes over. If the visitor closes the page, the model call is cancelled.
 8. **Records.** The question, the answer, the sources shown (with document name and snippet, so they survive document deletion) and the token use are saved. The owner can filter conversations to unanswered questions, which shows what documents are missing.
+
+## Phase 5: the admin panel
+
+The admin panel is a Next.js app. Every call it makes goes to its own address (`/api/auth/...` and `/v1/...`), and small route handlers pass them on to the API. So the browser never needs to know where the API lives, and cookies just work.
+
+- **Sign in:** Google, or email and password when running locally without Google keys.
+- **Projects:** list, create, with an empty state that explains what to do first.
+- **Documents:** drag and drop or choose files. Each file shows its status, refreshed every 2 seconds only while something is processing. Failed files show the plain reason and a Retry button. Uploading a file with an existing name replaces it while the old version keeps answering.
+- **Test chat:** the same streaming chat visitors get, with sources, a Stop button and Retry.
+- **Embed:** allowed websites, publishable and secret keys (each shown once), and the copyable `<script>` tag.
+- **Conversations:** every question and answer with sources and feedback. "Unanswered questions only" shows what the documents are missing.
+- **Settings:** assistant name, welcome message, tone instructions, suggested questions, monthly limit, usage this month, and deleting the project.
+
+Answers are turned into safe data first (paragraphs, lists, bold, `https:` links), then drawn as plain text, so nothing a model writes can run as code. Every screen has loading, empty and error states, works on a phone without sideways scrolling, and can be used with the keyboard. Playwright tests check all of this.

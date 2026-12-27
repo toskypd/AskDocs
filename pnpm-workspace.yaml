@@ -7,6 +7,11 @@ packages:
 allowBuilds:
   "@prisma/engines": true
   prisma: true
+  # Optional native speed-ups; pure-JS fallbacks are used instead.
+  cpu-features: false
+  msgpackr-extract: false
+  protobufjs: false
+  ssh2: false
 
 minimumReleaseAgeExclude:
   - "@ai-sdk/gateway@4.0.181"

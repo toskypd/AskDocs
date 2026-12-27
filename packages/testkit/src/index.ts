@@ -116,7 +116,6 @@ export class TestClient {
       this.cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
     }
     const text = await res.text();
-    // biome-ignore lint/suspicious/noExplicitAny: test helper returns loosely typed JSON for assertions
     let json: any;
     try {
       json = text ? JSON.parse(text) : undefined;

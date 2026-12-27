@@ -180,3 +180,16 @@ All six checks pass. No fallback is needed for BM25. Changes to the original pla
 - **Owner test chat** (`POST /v1/projects/:id/chat`, session cookie) uses the same pipeline with `source: admin`, so the admin panel needs no API key. This route is not in the spec's table, but the "Test chat" screen needs it.
 - **"Not found" gate:** applied only when reranking succeeded, because search scores (RRF) are on a different scale. Fake mode uses 0.34 (share of question words found). **Live mode has no gate until phase 4 sets `MIN_RERANK_SCORE` from test results.** Until then it relies on the model's `NO_ANSWER`.
 - **Prompt:** the rules come first and can't be changed. The owner's custom instructions sit inside `<owner_preferences>` and may change tone only. Each source is `<source number document page>`, and any `<source>` or `</source>` inside the text is escaped so a document cannot fake a tag. The model sees the last 6 completed messages and the visitor's own words. The rewritten follow-up is used only for search.
+
+## Phase 5: admin panel
+
+- **Phase order note:** Phase 4 needs the owner's API keys. While waiting for them, phases 5 and 6 (which don't depend on Phase 4's numbers) went ahead with the offline fakes. Phase 4's real-model results get filled in as soon as the keys are available.
+- **Proxy as route handlers, not rewrites.** `app/api/auth/[...all]`, `app/v1/[...path]` and `app/widget.js` forward to `API_URL` at request time. Next.js rewrites are baked in at build time, which would force one image per API address. The proxy streams request and response bodies (uploads and SSE pass straight through), copies every `Set-Cookie`, and passes the browser's abort signal on, so closing the tab still cancels the model call.
+- **Client components with a small `useData` hook** for loading, error and polling state. Document status polls every 2 seconds, only while a document is processing. Rejected: a data-fetching library (one more dependency for five screens).
+- **Shared safe formatter** (`@docchat/sdk/format`) turns answers into data (paragraphs, lists, bold, `https:` links, citations). Both the admin panel (React) and the widget (DOM) render it as text nodes. Model output is never inserted as HTML.
+- **Shared SSE parser** (`@docchat/sdk/sse`) is used by the admin test chat, the widget and the SDK. It is tested with an event split at every byte position and fed one byte at a time.
+- **SDK workspace exports point at `src`.** `publishConfig.exports` points at `dist` for a future npm release. Found when the admin build could not find a module that had not been compiled yet.
+- **Next's built-in type check is off** (`typescript.ignoreBuildErrors`) because type checking runs with `tsc` 7 in `pnpm typecheck`, like every other package.
+- **Found by Playwright:** recent Chrome returns a Promise from `scrollIntoView()`, so an arrow function inside `useEffect` returned it, and React showed an error overlay. Effects now always use a block body.
+- **Worker health endpoint** (`WORKER_HEALTH_PORT`, optional): used by Playwright to know the worker is up, and by container health checks in production.
+- Sign-in page asks `GET /v1/auth-methods` which methods are on, so it shows Google, email or both, and explains that email sign-in is local-only.
