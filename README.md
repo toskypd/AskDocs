@@ -111,6 +111,7 @@ flowchart LR
 
 ## How it works, and why
 
+- [docs/walkthrough/](docs/walkthrough/README.md): a guided tour of the whole codebase, file by file, starting with how RAG works.
 - [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md): every step in plain English.
 - [docs/DECISIONS.md](docs/DECISIONS.md): what was chosen, why, what was rejected, and the problems found while building.
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): running it on one server with Docker Compose, backups and upgrades.
