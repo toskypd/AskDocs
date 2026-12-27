@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+  - evals
+
+# Only these dependencies may run install scripts (pnpm blocks all others).
+allowBuilds:
+  "@prisma/engines": true
+  prisma: true
+
+minimumReleaseAgeExclude:
+  - "@ai-sdk/gateway@4.0.181"
+  - "@ai-sdk/openai@4.0.145"
+  - ai@7.1.21
+  - "@testcontainers/postgresql@12.2.4"
+  - "@testcontainers/qdrant@12.2.4"
+  - testcontainers@12.2.4

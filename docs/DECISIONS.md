@@ -134,3 +134,20 @@ Decisions:
 ### Phase 0 conclusion
 
 All six checks pass. No fallback is needed for BM25. Changes to the original plan: Valkey instead of Redis, a warm parse worker with a watchdog, and ONNX OCR.
+
+## Phase 1: foundation
+
+- **TypeScript runs directly on Node 24** (native type stripping) for the API, worker and packages, with no build step. `erasableSyntaxOnly` forbids syntax Node cannot strip (enums, parameter properties), and `tsc` only type-checks. Why: one less build to break, and stack traces point at the real files. Rejected: `tsc` emit or a bundler for server code (extra step, source maps). The SDK and widget are still built, because they ship to other people.
+- **The admin panel proxies `/api/auth` and `/v1` to the API**, so the browser talks to one origin. Better Auth's `baseURL` is `APP_URL`. Owner routes need no CORS at all, which is stricter than an allow-list. Rejected: cross-origin cookies between two hosts (needs CORS with credentials and `SameSite=None`).
+- **IDs are UUID v7** (time-ordered, so indexes stay compact). Chunk ids are UUID v5 from document id, version and index, and the Qdrant point id is the same value, so re-running a job overwrites rather than duplicates.
+- **`Document.latestVersion` added** next to `activeVersion`. Visitors are answered from `activeVersion`, while a newer upload processes as `latestVersion`. Uploading a file with an existing file name in the same project replaces that document (test 13).
+- **Project deletion** marks the row deleted at once (so it vanishes from every query), then a purge removes vectors, files and rows. The purge is safe to run twice.
+- **API keys:** `pk_live_` / `sk_live_` plus 32 random base-62 characters (about 190 bits). Only the SHA-256 hash and a 12-character display prefix are stored.
+- **Config:** a single Zod schema for every variable. Empty strings count as missing. Startup prints every problem at once and exits. In production it also refuses `AI_PROVIDER=fake`, `E2E_TEST_LOGIN=true` and a missing Google client.
+- **Test-only login** (`POST /v1/test-login`) is mounted only when `E2E_TEST_LOGIN=true` and `NODE_ENV` is not production. It signs in with a password derived from the auth secret, so it needs no extra stored secret.
+- **Fakes are built on the AI SDK's own mock models** (`MockLanguageModelV4`, `MockEmbeddingModelV4`), so fake and live mode run the same `streamText`/`embedMany` code. Found while testing: in AI SDK 7, aborting ends `textStream` quietly instead of throwing.
+- **Licence check** uses pnpm's built-in `pnpm licenses list`, so no extra dependency. Two documented exceptions, both never shipped: `elkjs` (EPL-2.0, inside Prisma Studio) and `lightningcss` (MPL-2.0, Vite's CSS tool).
+- **pnpm 12 blocks dependency install scripts.** Only `prisma` and `@prisma/engines` are allowed (`allowBuilds` in `pnpm-workspace.yaml`), to fetch the migration engine.
+- **Request logs** record method, path (never the query string), status and time, plus the request id. Pino redacts authorization and cookie headers.
+- **Admin panel port:** the default stays 3000 as in the spec. Port 3000 was taken on the build machine, so the local `.env` (not committed) uses 3100.
+- Libraries added beyond the spec's list, all permissive: `busboy` (streaming uploads), `@testcontainers/postgresql` and `@testcontainers/qdrant` (tests), `@ai-sdk/provider` (types for the fakes).

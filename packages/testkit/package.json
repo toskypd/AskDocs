@@ -1,0 +1,18 @@
+{
+  "name": "@docchat/testkit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@docchat/contracts": "workspace:*",
+    "@testcontainers/postgresql": "^12.2.4",
+    "@testcontainers/qdrant": "^12.2.4",
+    "testcontainers": "^12.2.4"
+  }
+}

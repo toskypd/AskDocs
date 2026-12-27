@@ -1,0 +1,270 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Better Auth tables (names and fields as Better Auth expects) ----------
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  projects      Project[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------- Product tables ----------
+
+model Project {
+  id                   String         @id @default(uuid(7)) @db.Uuid
+  ownerId              String
+  owner                User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name                 String
+  assistantName        String         @default("Assistant")
+  welcomeMessage       String         @default("Hi! Ask me anything about our documents.")
+  customInstructions   String         @default("")
+  suggestedQuestions   String[]       @default([])
+  allowedOrigins       String[]       @default([])
+  monthlyQuestionLimit Int            @default(1000)
+  createdAt            DateTime       @default(now())
+  deletedAt            DateTime?
+  apiKeys              ApiKey[]
+  documents            Document[]
+  conversations        Conversation[]
+  usageRecords         UsageRecord[]
+
+  @@index([ownerId])
+}
+
+enum ApiKeyKind {
+  publishable
+  secret
+}
+
+model ApiKey {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  projectId  String     @db.Uuid
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  kind       ApiKeyKind
+  prefix     String
+  hash       String     @unique
+  createdAt  DateTime   @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([projectId])
+}
+
+enum DocumentStatus {
+  queued
+  parsing
+  chunking
+  embedding
+  indexing
+  ready
+  failed
+}
+
+model Document {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  projectId     String         @db.Uuid
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  filename      String
+  mimeType      String
+  sizeBytes     Int
+  sha256        String
+  storageKey    String
+  status        DocumentStatus @default(queued)
+  errorCode     String?
+  errorMessage  String?
+  /// Version visitors are answered from. Null until the first version is ready.
+  activeVersion Int?
+  /// Newest uploaded version; equals activeVersion once processing finishes.
+  latestVersion Int            @default(1)
+  pageCount     Int?
+  chunkCount    Int?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  chunks        Chunk[]
+
+  @@unique([projectId, sha256])
+  @@index([projectId, status])
+  @@index([status, updatedAt])
+}
+
+model Chunk {
+  /// Same UUID as the Qdrant point id: derived from documentId, version and index.
+  id          String   @id @db.Uuid
+  projectId   String   @db.Uuid
+  documentId  String   @db.Uuid
+  document    Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version     Int
+  index       Int
+  text        String
+  headingPath String
+  pageStart   Int?
+  pageEnd     Int?
+  tokenCount  Int
+  sources     MessageSource[]
+
+  @@unique([documentId, version, index])
+  @@index([projectId])
+}
+
+enum ConversationSource {
+  widget
+  sdk
+  admin
+}
+
+model Conversation {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  projectId     String             @db.Uuid
+  project       Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  visitorId     String?
+  source        ConversationSource
+  createdAt     DateTime           @default(now())
+  lastMessageAt DateTime           @default(now())
+  messages      Message[]
+
+  @@index([projectId, lastMessageAt])
+}
+
+enum MessageRole {
+  user
+  assistant
+}
+
+enum MessageStatus {
+  complete
+  failed
+  cancelled
+}
+
+model Message {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  conversationId String          @db.Uuid
+  conversation   Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           MessageRole
+  content        String
+  status         MessageStatus   @default(complete)
+  /// Null for user messages. False when the assistant said it could not find the answer.
+  answerable     Boolean?
+  createdAt      DateTime        @default(now())
+  sources        MessageSource[]
+  feedback       Feedback?
+
+  @@index([conversationId, createdAt])
+}
+
+model MessageSource {
+  id           String  @id @default(uuid(7)) @db.Uuid
+  messageId    String  @db.Uuid
+  message      Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  chunkId      String? @db.Uuid
+  chunk        Chunk?  @relation(fields: [chunkId], references: [id], onDelete: SetNull)
+  documentName String
+  page         Int?
+  snippet      String
+  order        Int
+  score        Float?
+
+  @@index([messageId])
+}
+
+enum UsageKind {
+  question
+}
+
+enum UsageState {
+  reserved
+  charged
+  released
+}
+
+model UsageRecord {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  projectId    String     @db.Uuid
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requestId    String     @unique
+  kind         UsageKind  @default(question)
+  state        UsageState @default(reserved)
+  inputTokens  Int        @default(0)
+  outputTokens Int        @default(0)
+  model        String?
+  createdAt    DateTime   @default(now())
+
+  @@index([projectId, createdAt])
+}
+
+enum FeedbackRating {
+  up
+  down
+}
+
+model Feedback {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  messageId String         @unique @db.Uuid
+  message   Message        @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  rating    FeedbackRating
+  comment   String?
+  createdAt DateTime       @default(now())
+}

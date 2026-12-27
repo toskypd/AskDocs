@@ -1,0 +1,33 @@
+{
+  "name": "docchat",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=24.15"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @docchat/api --filter @docchat/worker --filter @docchat/web dev",
+    "build": "pnpm -r --if-present build",
+    "check": "biome check . && pnpm typecheck && pnpm licenses:check",
+    "format": "biome check --write .",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "playwright test",
+    "test:python": "cd services/docs-ai && uv run pytest",
+    "eval:retrieval": "node evals/run-retrieval.ts",
+    "eval:answers": "promptfoo eval -c evals/promptfooconfig.yaml",
+    "db:migrate": "pnpm --filter @docchat/db migrate",
+    "db:seed": "pnpm --filter @docchat/api seed",
+    "licenses:check": "node scripts/check-licenses.ts && node scripts/check-licenses.ts --dev",
+    "postinstall": "pnpm --filter @docchat/db generate"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^24.19.5",
+    "typescript": "~7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

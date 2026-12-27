@@ -10,3 +10,8 @@ dist/
 .next/
 *.log
 **/generated/
+coverage/
+test-results/
+playwright-report/
+.turbo/
+*.tsbuildinfo
