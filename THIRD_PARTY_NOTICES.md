@@ -54,6 +54,15 @@ This project is MIT licensed (see [LICENSE](LICENSE)). It depends on the softwar
 
 Hosted models (OpenAI embeddings, chat models through OpenRouter) are used through their APIs under each provider's terms. None are bundled.
 
+## Fonts in the docs-ai image
+
+Installed from Debian packages so PDFs that use standard fonts without embedding them render correctly for layout analysis.
+
+| Package | Licence |
+| --- | --- |
+| fonts-liberation | SIL Open Font License 1.1 |
+| fonts-dejavu-core | Bitstream Vera Fonts licence (permissive) |
+
 ## Services run by docker-compose (not bundled)
 
 | Service | Licence |

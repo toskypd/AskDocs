@@ -1,0 +1,51 @@
+[project]
+name = "docs-ai"
+version = "0.1.0"
+description = "Internal service: document parsing (Docling) and reranking (FastEmbed)."
+license = "MIT"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "fastapi>=0.168,<0.169",
+  "uvicorn>=0.40",
+  "python-multipart>=0.0.20",
+  "pydantic>=2,<3",
+  "docling[rapidocr]==2.159.2",
+  "fastembed>=0.10,<0.11",
+  "torch",
+  "torchvision",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=9,<10",
+  "ruff>=0.17,<0.18",
+  "httpx>=0.28",
+  "reportlab>=4",
+  "python-docx>=1.1",
+  "python-pptx>=1",
+  "pillow>=11",
+]
+
+# CPU-only PyTorch keeps the install and image several GB smaller.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

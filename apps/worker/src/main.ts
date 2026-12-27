@@ -1,0 +1,64 @@
+import { createAiClients, createDocsAiClient } from '@docchat/ai';
+import { EnvError, parseServerEnv } from '@docchat/contracts';
+import { createDb } from '@docchat/db';
+import { collectionName, createSearchIndex } from '@docchat/search';
+import { createStorage } from '@docchat/storage';
+import { Redis } from 'ioredis';
+import { pino } from 'pino';
+import { DEFAULT_WORKER_SETTINGS, startDocumentWorker } from './worker.ts';
+
+let env: ReturnType<typeof parseServerEnv>;
+try {
+  env = parseServerEnv();
+} catch (err) {
+  if (err instanceof EnvError) {
+    console.error(err.message);
+    process.exit(1);
+  }
+  throw err;
+}
+
+const logger = pino({ level: env.LOG_LEVEL, base: { service: 'worker' } });
+const db = createDb(env.DATABASE_URL);
+const ai = createAiClients(env);
+const search = createSearchIndex({
+  url: env.QDRANT_URL,
+  apiKey: env.QDRANT_API_KEY,
+  collection: collectionName(ai.embedding.modelId, ai.embedding.dimensions),
+  dimensions: ai.embedding.dimensions,
+});
+await search.ensureCollection();
+const connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
+const docsAi = createDocsAiClient(env.DOCS_AI_URL, env.DOCS_AI_TOKEN, env.RERANK_MODEL);
+// Optional tuning, mainly for tests (for example a short lock so a killed worker's job is picked up quickly).
+const int = (name: string, fallback: number) => {
+  const v = Number(process.env[name]);
+  return Number.isInteger(v) && v > 0 ? v : fallback;
+};
+const settings = {
+  ...DEFAULT_WORKER_SETTINGS,
+  concurrency: int('WORKER_CONCURRENCY', DEFAULT_WORKER_SETTINGS.concurrency),
+  lockDurationMs: int('WORKER_LOCK_DURATION_MS', DEFAULT_WORKER_SETTINGS.lockDurationMs),
+  stalledIntervalMs: int('WORKER_STALLED_INTERVAL_MS', DEFAULT_WORKER_SETTINGS.stalledIntervalMs),
+};
+const running = startDocumentWorker(
+  { db, storage: createStorage(env), docsAi, ai, search, logger },
+  connection,
+  settings,
+);
+logger.info({ aiProvider: ai.provider, collection: search.collection }, 'worker started');
+
+let stopping = false;
+async function shutdown(signal: string) {
+  if (stopping) return;
+  stopping = true;
+  logger.info({ signal }, 'worker shutting down; finishing active jobs');
+  const force = setTimeout(() => process.exit(1), 60_000).unref();
+  await running.close();
+  await connection.quit();
+  await db.$disconnect();
+  clearTimeout(force);
+  process.exit(0);
+}
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));

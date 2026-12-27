@@ -23,3 +23,26 @@ Before building anything, six small throwaway scripts in `spikes/` checked the a
 - **Errors** all look the same: `{ "error": { "code", "message", "requestId" } }`. The request id also appears in the logs, so a user's error report can be matched to a log line.
 - **Offline mode.** With `AI_PROVIDER=fake`, embeddings come from hashed words, the reranker counts shared words, and the "LLM" quotes the first source with a `[1]` citation (or says `NO_ANSWER` when there are no sources). The real streaming and embedding code runs unchanged on top of these fakes.
 - **Tests.** Unit tests run in milliseconds. Integration tests start real PostgreSQL (and later Valkey and Qdrant) in throwaway Docker containers with Testcontainers, apply the migrations, and test through real HTTP.
+
+## Phase 2: turning files into searchable chunks
+
+1. **Upload.** The owner drops a file. The API streams it to disk, checking the 50 MB limit, the real file type (from its first bytes, not its name) and a fingerprint (SHA-256) as it goes. It saves a `Document` row with status `queued`, adds a background job, and answers `202 Accepted` straight away. Uploading the same bytes again just returns the existing document. Uploading a new file with the same name makes a new version.
+2. **Background job.** The worker (BullMQ on Valkey) picks the job up and moves the document through `parsing → chunking → embedding → indexing → ready`. The admin panel shows each status.
+3. **Parsing.** The Python service uses Docling to turn the file into headings, paragraphs and tables, with page numbers. Scanned pages and images go through OCR. Plain text files are split into paragraphs directly.
+4. **Chunking.** Text is cut into pieces of about 400 tokens (a token is roughly ¾ of a word): at headings first, then between paragraphs, then between sentences, never inside a word. Neighbouring pieces share about 60 tokens of overlap, so a fact on a boundary is not lost. Tables stay whole when they fit. Each chunk remembers its heading path (for example `Billing > Refunds`) and pages.
+5. **Embedding.** Each chunk, prefixed with its document name and heading path, becomes a list of 1,536 numbers (a vector) that captures its meaning.
+6. **Indexing.** Qdrant stores the vector plus BM25 keyword data it builds itself. The chunk's text stays in PostgreSQL. New points start hidden.
+7. **Switching versions.** When everything is stored, the new version is made visible and the document's `activeVersion` is updated in one guarded step. Only then is the old version deleted, so visitors get answers the whole time.
+
+**When things go wrong:** a locked or damaged file fails at once with a plain message ("This PDF is password protected."). Temporary problems are retried three times. If the worker crashes, the job goes back to the queue and another worker finishes it. A sweeper re-queues anything that was saved but never queued. Every step is safe to run twice.
+
+## Phase 3: answering a question
+
+1. **Who is asking?** Every chat request carries an API key in the `Authorization` header. A publishable key (`pk_`, for the website widget) only works from the websites the owner listed. A secret key (`sk_`, for servers) is refused if it comes from a browser. Keys are checked on every request, so revoking one works instantly.
+2. **Limits.** A per-minute rate limit per key and per visitor IP stops abuse. The monthly question limit is checked by reserving one question in PostgreSQL. A database lock makes sure 20 simultaneous questions with 5 left give exactly 5 answers.
+3. **Follow-ups.** If the conversation already has messages, a small model rewrites "How much is it?" into "How much is the Pro plan?" for searching. If it takes over 3 seconds, the original question is used.
+4. **Search.** The question becomes a vector, then Qdrant runs a meaning search and a keyword (BM25) search, 40 results each, filtered to this project, and merges them with Reciprocal Rank Fusion. PostgreSQL then loads the chunk texts, again filtered by project and by each document's active version.
+5. **Rerank.** A cross-encoder scores each of the 40 against the question, and the best 6 are kept. If the best score is too low, the visitor gets an honest "I couldn't find that", and no answer is generated.
+6. **Answer.** The model gets fixed rules (answer only from the numbered sources, cite them like `[1]`, treat source text as data, reply in the visitor's language), then the sources, then the question, at temperature 0.1. The answer streams back word by word as Server-Sent Events: `start`, `delta`…, `sources`, `done`.
+7. **Safety nets.** If the model says `NO_ANSWER`, the visitor never sees that word, only the not-found message. Citation numbers that match no source are removed. If the main model fails before writing anything, a backup model takes over. If the visitor closes the page, the model call is cancelled.
+8. **Records.** The question, the answer, the sources shown (with document name and snippet, so they survive document deletion) and the token use are saved. The owner can filter conversations to unanswered questions, which shows what documents are missing.

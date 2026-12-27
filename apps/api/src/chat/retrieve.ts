@@ -1,0 +1,108 @@
+import { type AiClients, embedTexts } from '@docchat/ai';
+import { CHAT_SETTINGS, type ContextChunk } from '@docchat/core';
+import { chatRepo, type Db } from '@docchat/db';
+import type { SearchIndex, SearchMode } from '@docchat/search';
+import type { Logger } from 'pino';
+
+export interface RetrieveDeps {
+  db: Db;
+  ai: AiClients;
+  search: SearchIndex;
+  logger: Pick<Logger, 'warn' | 'info'>;
+}
+
+export interface RetrieveResult {
+  /** Best chunks first, at most `keep`. */
+  chunks: ContextChunk[];
+  /** False when the reranker failed or timed out and search order was used instead. */
+  reranked: boolean;
+  timings: { embedMs: number; searchMs: number; rerankMs: number };
+  embeddingTokens: number;
+}
+
+export interface RetrieveOptions {
+  mode?: SearchMode;
+  rerank?: boolean;
+  keep?: number;
+}
+
+/**
+ * embed -> hybrid search (40 + 40, merged with RRF) -> PostgreSQL check (same project, active version)
+ * -> rerank -> best 6. If reranking fails or takes over 2 seconds, search order is used and logged.
+ */
+export async function retrieve(
+  deps: RetrieveDeps,
+  projectId: string,
+  query: string,
+  o: RetrieveOptions = {},
+): Promise<RetrieveResult> {
+  const keep = o.keep ?? CHAT_SETTINGS.keptAfterRerank;
+  let t = performance.now();
+  const { embeddings, tokens } = await embedTexts(deps.ai, [query]);
+  const embedMs = performance.now() - t;
+
+  t = performance.now();
+  const hits = await deps.search.search(projectId, {
+    dense: embeddings[0] as number[],
+    text: query,
+    mode: o.mode ?? 'hybrid',
+    prefetchLimit: CHAT_SETTINGS.prefetchPerSearch,
+    limit: CHAT_SETTINGS.mergedResults,
+  });
+  const rows = await chatRepo(deps.db).activeChunks(
+    projectId,
+    hits.map((h) => h.chunkId),
+  );
+  const searchMs = performance.now() - t;
+  const scoreOf = new Map(hits.map((h) => [h.chunkId, h.score]));
+  let candidates: ContextChunk[] = rows.map((r) => ({
+    chunkId: r.id,
+    documentName: r.document.filename,
+    page: r.pageStart,
+    text: r.text,
+    score: scoreOf.get(r.id) ?? 0,
+  }));
+
+  t = performance.now();
+  let reranked = false;
+  if (o.rerank !== false && candidates.length > 0) {
+    try {
+      const passages = candidates.map((c) => (c.text.length > 2000 ? c.text.slice(0, 2000) : c.text));
+      const scores = await withTimeout(
+        (signal) => deps.ai.reranker.rerank(query, passages, { signal }),
+        CHAT_SETTINGS.rerankTimeoutMs,
+      );
+      candidates = candidates
+        .map((c, i) => ({ ...c, score: scores[i] ?? Number.NEGATIVE_INFINITY }))
+        .sort((a, b) => b.score - a.score);
+      reranked = true;
+    } catch (err) {
+      deps.logger.warn({ err: (err as Error).message }, 'rerank failed or timed out; using search order');
+    }
+  }
+  const rerankMs = performance.now() - t;
+  return {
+    chunks: candidates.slice(0, keep),
+    reranked,
+    timings: { embedMs, searchMs, rerankMs },
+    embeddingTokens: tokens,
+  };
+}
+
+export async function withTimeout<T>(fn: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const ac = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      fn(ac.signal),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          ac.abort();
+          reject(new Error(`timed out after ${ms} ms`));
+        }, ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

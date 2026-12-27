@@ -3,7 +3,7 @@ import { startApi } from './helpers.ts';
 
 let api: Awaited<ReturnType<typeof startApi>>;
 beforeAll(async () => {
-  api = await startApi({}, { E2E_TEST_LOGIN: 'true' });
+  api = await startApi({ qdrant: true, valkey: true }, { E2E_TEST_LOGIN: 'true' });
 });
 afterAll(async () => api?.stop());
 

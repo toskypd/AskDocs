@@ -15,3 +15,4 @@ minimumReleaseAgeExclude:
   - "@testcontainers/postgresql@12.2.4"
   - "@testcontainers/qdrant@12.2.4"
   - testcontainers@12.2.4
+  - bullmq@6.9.3

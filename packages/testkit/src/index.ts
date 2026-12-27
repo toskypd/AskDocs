@@ -1,3 +1,6 @@
+export * from './fake-docs-ai.ts';
+export * from './sse.ts';
+
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';

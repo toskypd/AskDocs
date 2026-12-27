@@ -38,6 +38,28 @@ services:
       timeout: 3s
       retries: 30
 
+  docs-ai:
+    # Parsing and reranking. The first build downloads models (about 10 minutes, 4 GB image).
+    build: ./services/docs-ai
+    image: docchat-docs-ai:dev
+    environment:
+      DOCS_AI_TOKEN: ${DOCS_AI_TOKEN:?set DOCS_AI_TOKEN in .env}
+      RERANK_MODEL: ${RERANK_MODEL:-Xenova/ms-marco-MiniLM-L-6-v2}
+    ports: ["127.0.0.1:8000:8000"]
+    mem_limit: 3g
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)",
+        ]
+      interval: 5s
+      timeout: 3s
+      start_period: 180s
+      retries: 30
+
 volumes:
   postgres-data:
   valkey-data:

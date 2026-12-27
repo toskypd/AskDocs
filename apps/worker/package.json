@@ -1,0 +1,31 @@
+{
+  "name": "@docchat/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env --watch src/main.ts",
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@docchat/ai": "workspace:*",
+    "@docchat/contracts": "workspace:*",
+    "@docchat/core": "workspace:*",
+    "@docchat/db": "workspace:*",
+    "@docchat/search": "workspace:*",
+    "@docchat/storage": "workspace:*",
+    "bullmq": "^6.9.3",
+    "ioredis": "^6.2.0",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@docchat/api": "workspace:*",
+    "@docchat/testkit": "workspace:*",
+    "ai": "^7.1.21",
+    "testcontainers": "^12.2.4"
+  }
+}

@@ -10,6 +10,7 @@ export async function startApi(
 ) {
   const infra = await startInfra(services, overrides);
   const deps = createDeps(infra.env);
+  await deps.search.ensureCollection();
   const app = createApp(deps);
   const server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
