@@ -300,6 +300,12 @@ describe('chat API', () => {
       headers: { origin: SITE },
     });
     expect(preflight.status).toBe(204);
+    // Owner routes never answer cross-origin preflights.
+    const ownerPreflight = await fetch(`${stack.baseUrl}/v1/projects`, {
+      method: 'OPTIONS',
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(ownerPreflight.headers.get('access-control-allow-origin')).toBeNull();
   });
 
   it('returns widget config, records feedback, and lists unanswered conversations', async () => {

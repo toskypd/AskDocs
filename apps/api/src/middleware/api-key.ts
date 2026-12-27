@@ -57,8 +57,11 @@ export function keyOf(locals: Record<string, unknown>): KeyContext {
 }
 
 /** Preflight for chat routes. The real request still checks the key and website. */
+const CHAT_PATHS = /^\/(chat|widget\/config|messages\/[^/]+\/feedback)$/;
+
 export const chatPreflight: RequestHandler = (req, res, next) => {
-  if (req.method !== 'OPTIONS') return next();
+  // Only the visitor-facing chat routes answer cross-origin preflights; owner routes never do.
+  if (req.method !== 'OPTIONS' || !CHAT_PATHS.test(req.path)) return next();
   const origin = req.get('origin');
   if (origin) {
     res.setHeader('access-control-allow-origin', origin);

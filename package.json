@@ -8,7 +8,7 @@
     "node": ">=24.15"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @docchat/api --filter @docchat/worker --filter @docchat/web dev",
+    "dev": "node scripts/dev.ts",
     "build": "pnpm -r --if-present build",
     "check": "biome check . && pnpm typecheck && pnpm licenses:check",
     "format": "biome check --write .",
