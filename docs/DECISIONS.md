@@ -193,3 +193,12 @@ All six checks pass. No fallback is needed for BM25. Changes to the original pla
 - **Found by Playwright:** recent Chrome returns a Promise from `scrollIntoView()`, so an arrow function inside `useEffect` returned it, and React showed an error overlay. Effects now always use a block body.
 - **Worker health endpoint** (`WORKER_HEALTH_PORT`, optional): used by Playwright to know the worker is up, and by container health checks in production.
 - Sign-in page asks `GET /v1/auth-methods` which methods are on, so it shows Google, email or both, and explains that email sign-in is local-only.
+
+## Phase 6: widget and SDK
+
+- **Widget:** plain TypeScript, one IIFE file from Vite, **6.0 KB gzipped** (the build fails above 40 KB). It reuses the SDK client (so the widget and SDK speak the API the same way) and the shared safe formatter. Everything sits in an open Shadow DOM with `:host { all: initial }`. The sample site's deliberately hostile CSS (`* { font-family: Georgia }`, `!important` button styles) is checked in Playwright not to leak in.
+- **Never break the host page:** start-up runs in `try/catch` and a rejected promise handler. On failure the widget logs one `console.warn` and does not render. It loads only once per page (`window.__docchatLoaded`), and storage access is wrapped so private browsing works.
+- **Conversation across pages:** `localStorage` (keyed by the key's prefix) keeps the conversation id, visitor id and the last 30 turns. `sessionStorage` remembers whether the panel was open. An answer cut off by navigation is shown as "Stopped".
+- **The widget's API address is the origin of its own `<script src>`**, so the embed code needs only `data-key`. The admin panel proxies `/widget.js` and `/v1/chat`, so a website can embed from the panel's address, and the API still sees the website's `Origin` for the allowed-websites check.
+- **SDK:** zero dependencies, `fetch` only. Retries cover network errors and `429`/`5xx` before the response starts, with the same `X-Request-Id`, so the usage record is not charged twice. Stream errors become `DocChatError`. Not published: the npm name is a placeholder.
+- **Test-only sample site server** (`e2e/serve-site.ts`) fills the widget's host and key from the query string and remembers them in cookies across pages.

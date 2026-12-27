@@ -1,0 +1,8 @@
+{
+  "name": "@docchat/example-node-sdk",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@docchat/sdk": "workspace:*"
+  }
+}

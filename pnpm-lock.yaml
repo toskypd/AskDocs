@@ -287,6 +287,16 @@ importers:
         specifier: ^4.3.5
         version: 4.3.5
 
+  apps/widget:
+    dependencies:
+      '@docchat/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+    devDependencies:
+      vite:
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)
+
   apps/worker:
     dependencies:
       '@docchat/ai':
@@ -368,6 +378,12 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  examples/node-sdk:
+    dependencies:
+      '@docchat/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
 
   packages/ai:
     dependencies:

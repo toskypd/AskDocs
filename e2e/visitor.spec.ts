@@ -1,0 +1,132 @@
+import { expect, type Page, test } from '@playwright/test';
+
+const SITE = `http://localhost:${process.env.E2E_SITE_PORT ?? '5180'}`;
+const APP_URL = process.env.APP_URL ?? 'http://localhost:3000';
+
+let pk = '';
+
+test.beforeAll(async ({ request }) => {
+  // The owner sets up a project through the API, like the admin panel does.
+  expect(
+    (
+      await request.post(`${APP_URL}/v1/test-login`, {
+        data: { email: `site-owner-${Date.now()}@example.com` },
+      })
+    ).ok(),
+  ).toBe(true);
+  const { project } = await (
+    await request.post(`${APP_URL}/v1/projects`, { data: { name: 'Website' } })
+  ).json();
+  const docs: [string, string][] = [
+    [
+      'refunds.txt',
+      'Refunds on the Pro plan are available within 30 days of purchase. The Pro plan costs 29 dollars per month.',
+    ],
+    [
+      'markup.txt',
+      'Markup test snippet: <img src=x onerror="window.__xss=1"> <script>window.__xss=2</script> <b>bold?</b> end of markup test snippet.',
+    ],
+  ];
+  for (const [name, text] of docs) {
+    const res = await request.post(`${APP_URL}/v1/projects/${project.id}/documents`, {
+      multipart: { file: { name, mimeType: 'text/plain', buffer: Buffer.from(text) } },
+    });
+    expect(res.status()).toBe(202);
+  }
+  await expect
+    .poll(
+      async () =>
+        (await (await request.get(`${APP_URL}/v1/projects/${project.id}/documents`)).json()).documents
+          .map((d: any) => d.status)
+          .join(','),
+      {
+        timeout: 60_000,
+      },
+    )
+    .toBe('ready,ready');
+  await request.patch(`${APP_URL}/v1/projects/${project.id}`, {
+    data: { allowedOrigins: [SITE], suggestedQuestions: ['How do refunds work?'] },
+  });
+  pk = (
+    await (
+      await request.post(`${APP_URL}/v1/projects/${project.id}/keys`, { data: { kind: 'publishable' } })
+    ).json()
+  ).key.secret;
+});
+
+async function ask(page: Page, question: string) {
+  await page.getByLabel('Your question').fill(question);
+  await page.getByLabel('Your question').press('Enter');
+  const answer = page.getByTestId('widget-answer').last();
+  await expect(page.getByRole('button', { name: 'Send' })).toBeVisible({ timeout: 30_000 });
+  return answer;
+}
+
+test('visitor: streamed answer with source, follow-up, page change, honest "not found"', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${SITE}/?host=${encodeURIComponent(APP_URL)}&key=${pk}`);
+  await page.getByRole('button', { name: /Open chat/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'How do refunds work?' })).toBeVisible();
+
+  const first = await ask(page, 'How long are refunds available on the Pro plan?');
+  await expect(first).toContainText('30 days');
+  await expect(first.getByTestId('widget-sources')).toContainText('refunds.txt');
+
+  const followUp = await ask(page, 'How much does it cost?');
+  await expect(followUp).toContainText('29 dollars');
+
+  // The conversation survives a page change.
+  await page.getByRole('link', { name: 'Pricing page' }).click();
+  await expect(page.getByRole('heading', { name: 'Pricing' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByTestId('widget-answer').first()).toContainText('30 days');
+
+  const offTopic = await ask(page, 'What is the capital of France?');
+  await expect(offTopic).toContainText("couldn't find");
+  await expect(offTopic.getByTestId('widget-sources')).toHaveCount(0);
+
+  // The site's aggressive CSS did not leak into the widget.
+  const fontFamily = await page.getByLabel('Your question').evaluate((n) => getComputedStyle(n).fontFamily);
+  expect(fontFamily).not.toContain('Georgia');
+  expect(errors).toEqual([]);
+});
+
+test('test 11: HTML or script in an answer is shown as text', async ({ page }) => {
+  await page.goto(`${SITE}/?host=${encodeURIComponent(APP_URL)}&key=${pk}`);
+  await page.getByRole('button', { name: /Open chat/ }).click();
+  const answer = await ask(page, 'What does the markup test snippet look like?');
+  await expect(answer).toContainText('<script>window.__xss=2</script>');
+  await expect(answer).toContainText('<img src=x onerror="window.__xss=1">');
+  expect(await page.evaluate(() => (window as any).__xss)).toBeUndefined();
+  const injected = await page.evaluate(() => {
+    const root = document.querySelector('[data-docchat]')?.shadowRoot;
+    return root
+      ? root.querySelectorAll(
+          '[data-testid="widget-answer"] img, [data-testid="widget-answer"] script, [data-testid="widget-answer"] b',
+        ).length
+      : -1;
+  });
+  expect(injected).toBe(0);
+});
+
+test('visitor: full screen on phones, Escape closes @phone', async ({ page }) => {
+  await page.goto(`${SITE}/?host=${encodeURIComponent(APP_URL)}&key=${pk}`);
+  await page.getByRole('button', { name: /Open chat/ }).click();
+  const box = await page.getByRole('dialog').boundingBox();
+  const viewport = page.viewportSize();
+  expect(box?.width).toBe(viewport?.width);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('a broken key never breaks the website', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${SITE}/?host=${encodeURIComponent(APP_URL)}&key=pk_live_${'x'.repeat(32)}`);
+  await expect(page.getByRole('heading', { name: 'Fernhollow Cloud' })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole('button', { name: /Open chat/ })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

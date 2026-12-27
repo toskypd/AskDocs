@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { AiClients } from '@docchat/ai';
 import { type DocumentJobData, emailSignInEnabled, type ServerEnv } from '@docchat/contracts';
 import type { Db } from '@docchat/db';
@@ -41,6 +43,20 @@ export function createApp(deps: AppDeps): Express {
   app.use(requestContext(deps.logger));
 
   app.use(healthRoutes(deps));
+
+  // The embeddable widget (built by apps/widget). Short cache so updates reach websites quickly.
+  const widgetFile = resolve(
+    process.env.WIDGET_FILE ?? resolve(import.meta.dirname, '../../widget/dist/widget.js'),
+  );
+  app.get('/widget.js', (_req, res) => {
+    if (!existsSync(widgetFile)) {
+      res.status(404).type('text/plain').send('Widget not built. Run: pnpm --filter @docchat/widget build');
+      return;
+    }
+    res.setHeader('cache-control', 'public, max-age=300');
+    res.setHeader('cross-origin-resource-policy', 'cross-origin');
+    res.sendFile(widgetFile, { headers: { 'content-type': 'text/javascript; charset=utf-8' } });
+  });
 
   // Better Auth reads the raw body itself, so it is mounted before the JSON parser.
   app.all('/api/auth/*splat', toNodeHandler(deps.auth));
