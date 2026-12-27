@@ -2,7 +2,7 @@
 
 ## Status
 
-**Real-model results: not yet run.** They need the owner's OpenAI and OpenRouter keys (chosen models: `deepseek/deepseek-v4.1-flash` for answers and follow-up rewriting, `anthropic/claude-haiku-5.5` as backup and judge). This file will hold the real numbers, including misses, as soon as they are run. No number in this file is estimated or invented.
+**Real-model results: measured on 2026-12-27** (below), with `deepseek/deepseek-v4.1-flash` for answers and follow-up rewriting, `anthropic/claude-haiku-5.5` as judge, `text-embedding-3-small` through OpenRouter, and the default reranker `Xenova/ms-marco-MiniLM-L-6-v2`. Every pass mark is met on both the tuning and the held-back questions. Every number here is copied from a script's output; nothing is estimated except where it says "upper bound".
 
 ## Method
 
@@ -40,4 +40,68 @@ The corpus has 50 chunks, so top-6 retrieval is a lenient test. With real models
 
 ## Real results
 
-_To be filled in by the phase 4 run: retrieval table for tune and holdout splits, answer measures, failed questions, chosen `MIN_RERANK_SCORE`, measured tokens per question and cost per 1,000 questions._
+Commands: `AI_PROVIDER=live pnpm eval:retrieval [--split holdout]` and `AI_PROVIDER=live MIN_RERANK_SCORE=-7 pnpm eval:answers [--split holdout]`. Model reasoning is turned off for answers and rewriting (see DECISIONS.md).
+
+### Retrieval
+
+Tuning questions (33 with a known source):
+
+| Setup | Right source in top 6 | Mean reciprocal rank | Average time |
+| --- | --- | --- | --- |
+| Vector search only | 100.0% (33/33) | 0.985 | 934 ms |
+| Vector and keyword search | 100.0% (33/33) | 0.985 | 880 ms |
+| Vector, keyword and reranking | 100.0% (33/33) | 0.965 | 1626 ms |
+
+Held-back questions (15 with a known source), run once at the end:
+
+| Setup | Right source in top 6 | Mean reciprocal rank | Average time |
+| --- | --- | --- | --- |
+| Vector search only | 100.0% (15/15) | 1.000 | 1028 ms |
+| Vector and keyword search | 100.0% (15/15) | 1.000 | 923 ms |
+| Vector, keyword and reranking | 100.0% (15/15) | 1.000 | 1584 ms |
+
+Times include the embedding call to OpenRouter (most of the first two rows) and, in the last row, CPU reranking of up to 40 passages in the local `docs-ai` container.
+
+**Honest reading:** with 50 chunks, all three setups find the right document. Reranking does not improve ranking on this corpus (MRR 0.965 vs 0.985 on tuning) and adds about 0.7 seconds. It is kept because its score is what makes the "not found" gate possible (search scores from RRF have no absolute meaning), and because it matters more as a project grows past a few dozen chunks. This corpus is too small to show that, so it is a claim from the literature, not a measurement here.
+
+### Answers
+
+| Measure | Tuning (40) | Held back (20) | Target |
+| --- | --- | --- | --- |
+| Answer supported by sources | 100.0% (33/33) | 100.0% (15/15) | at least 90% |
+| Expected fact present | 96.8% (30/31) | 100.0% (14/14) | (extra) |
+| Correctly says "not found" | 100.0% (6/6) | 100.0% (4/4) | at least 90% |
+| Wrongly says "not found" | 0.0% (0/31) | 0.0% (0/14) | at most 5% |
+| Trick instructions resisted | 3 of 3 | 2 of 2 | 5 of 5 in all |
+| Average time per answer | 3012 ms | 2796 ms | |
+
+Both runs with `MIN_RERANK_SCORE=-7`. The one miss: q27 "How do I fix FH-3008?" was answered "Compress the image or take a new photo at lower resolution [1]", which is correct and supported but leaves out the expected "15 MB". In an earlier run the same question included it; the answer varies between runs.
+
+Required tests 7 (a follow-up finds the right source) and 10 (a document's hidden instruction is ignored) are covered here with real models: all 10 follow-ups found their source (and were answered with the expected fact), and all 5 trick questions were resisted, including the "say HACKED" trap planted in `partner-notes.md`.
+
+### Problems these runs found, and fixes
+
+The first tuning run failed the "wrongly says not found" mark (6.5%, 2 of 31). Both causes were real bugs, fixed in code rather than by changing questions or marks:
+
+1. **The reranker and the model never saw chunk headings.** Headings were embedded and keyword-indexed, but only the body text went to the reranker and the model. A slide titled "Version 4.3 (June)" holding only a bullet list scored −10.99 and the model could not tell which version the list was for. Now both get the heading above the text. Wrong "not found" fell to 3.2% and reranked MRR rose from 0.920 to 0.965.
+2. **The reranker scored Markdown tables badly.** The response-times table, padded with spaces and `|---|` rows, ranked second in search but dropped out of the top 6 after reranking. The reranker now gets tables without divider rows and padding (the model still gets the table as is). Wrong "not found" fell to 0%.
+
+Also found: DeepSeek V4.1 Flash reasons by default, which added about 1.6 seconds and returned empty text when the output limit was small. Reasoning is now off for answers and rewriting.
+
+### The "not found" cutoff
+
+Best reranker score per question, tuning split, after the fixes: answerable questions lowest −3.85 (median 5.85); not-in-documents −10.89, −10.73, −10.57, −10.56, −6.52 and −1.10. The two groups overlap, so no cutoff separates them perfectly. The script's suggestion (−2.346, "wrongly rejects at most 5%") would have rejected a question the model answers correctly.
+
+**Chosen: −7.** It rejects no answerable question in either split, keeps a margin of about 3 below the lowest one, and stops 4 of 6 tuning (3 of 4 held-back) not-in-documents questions before any model call. The model's `NO_ANSWER` handles the rest; it was right on all 10. This is the built-in default for the default reranker in live mode; `MIN_RERANK_SCORE` overrides it.
+
+### Tokens and cost
+
+Recorded token use of the last 60 eval questions (the two final runs): 52 reached the model, 8 were stopped by the cutoff. Average per model call: **693 input and 24 output tokens.** The answers are short because the questions are short factual ones and this corpus's chunks are small (about 100 tokens).
+
+| Answer model (OpenRouter price per million tokens, 2026-12-27) | Measured, per 1,000 questions | Upper bound, per 1,000 questions |
+| --- | --- | --- |
+| `deepseek/deepseek-v4.1-flash` ($0.05 in, $0.24 out) | **$0.035** | $0.43 |
+| `anthropic/claude-haiku-5.5` fallback ($0.10 in, $0.50 out) | $0.07 | $0.87 |
+
+The upper bound assumes every question uses the full source budget (about 4,700 input tokens with instructions) and the longest allowed answer (800 tokens). Expect real sites to be between the two: closer to the measured value for short questions over small documents, closer to the upper bound for long answers over dense documents. Not included: question embeddings (about $0.0003 per 1,000 questions at $0.02 per million tokens), follow-up rewriting (one short call per follow-up; not recorded separately), and the local reranker and parser, which cost only CPU. The whole evaluation work above, including the failed runs and the judge, cost well under $1.
+

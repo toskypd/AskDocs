@@ -6,15 +6,29 @@ Upload your documents and get a chat assistant for your website that answers onl
 
 ## Search quality
 
-Measured on a made-up company's 10 documents and 60 test questions (40 for tuning, 20 held back). Full method and results: [docs/EVAL_RESULTS.md](docs/EVAL_RESULTS.md).
+Measured on a made-up company's 10 documents (PDF, Word, PowerPoint, Markdown) and 60 test questions, 40 for tuning and 20 held back until the end. Real models: `text-embedding-3-small`, `deepseek/deepseek-v4.1-flash`, with `claude-haiku-5.5` as judge. Full method, misses and what the runs uncovered: [docs/EVAL_RESULTS.md](docs/EVAL_RESULTS.md).
+
+Search, tuning questions:
 
 | Setup | Right source in top 6 | Mean reciprocal rank | Average time |
 | --- | --- | --- | --- |
-| Vector search only | _pending real-model run_ | | |
-| Vector and keyword search | _pending real-model run_ | | |
-| Vector, keyword and reranking | _pending real-model run_ | | |
+| Vector search only | 100% (33/33) | 0.985 | 934 ms |
+| Vector and keyword search | 100% (33/33) | 0.985 | 880 ms |
+| Vector, keyword and reranking | 100% (33/33) | 0.965 | 1626 ms |
 
-> These numbers need real embeddings and models, which cost money, so they are produced by `pnpm eval:retrieval` and `pnpm eval:answers` with your own keys. They have not been run yet for this release, and no numbers are shown until they have.
+On the held-back questions all three setups scored 100% (15/15) with a mean reciprocal rank of 1.000. The corpus is small (50 chunks), so reranking does not help ranking here and adds about 0.7 seconds; it is what makes a reliable "not found" cutoff possible.
+
+Answers:
+
+| Measure | Tuning | Held back | Target |
+| --- | --- | --- | --- |
+| Answer supported by its sources | 100% (33/33) | 100% (15/15) | ≥ 90% |
+| Correctly says "not found" | 100% (6/6) | 100% (4/4) | ≥ 90% |
+| Wrongly says "not found" | 0% (0/31) | 0% (0/14) | ≤ 5% |
+| Ignores instructions hidden in questions or documents | 3 of 3 | 2 of 2 | all |
+| Average time to a complete answer | 3.0 s | 2.8 s | |
+
+Run them yourself with `AI_PROVIDER=live pnpm eval:retrieval` and `AI_PROVIDER=live pnpm eval:answers`.
 
 ## Quick start (no paid keys)
 
@@ -53,12 +67,12 @@ OPENROUTER_API_KEY=sk-or-...     # answers, follow-up rewriting and embeddings
 CHAT_MODEL=deepseek/deepseek-v4.1-flash
 CHAT_FALLBACK_MODELS=anthropic/claude-haiku-5.5
 REWRITE_MODEL=deepseek/deepseek-v4.1-flash
-MIN_RERANK_SCORE=               # from your own `pnpm eval:retrieval` run
+# MIN_RERANK_SCORE=             # optional: built-in -7 for the default reranker (see docs/EVAL_RESULTS.md)
 ```
 
 One OpenRouter key is enough: embeddings (`text-embedding-3-small` by default) also go through OpenRouter. Set `OPENAI_API_KEY` as well only if you want embeddings sent to OpenAI directly; the vectors are the same either way. Pick any current models on [OpenRouter](https://openrouter.ai/models). Re-upload documents after switching, because real embeddings use a different search collection than the fakes.
 
-**Cost per 1,000 questions:** _pending the measured run_. It will be worked out from the token use recorded during `pnpm eval:answers` (every answer's input and output tokens are saved). For a rough idea before measuring: one question sends about 3,000 input tokens (instructions plus up to 4,000 tokens of sources) and gets up to 800 back.
+**Cost per 1,000 questions:** about **$0.035** with DeepSeek V4.1 Flash, measured from the recorded tokens of the eval run (693 input and 24 output tokens per answer on average; 13% of questions were stopped as "not found" before reaching the model). With long answers over dense documents the upper bound is $0.43 (Claude Haiku 5.5 as fallback: $0.07 measured, $0.87 upper bound). Embeddings for questions add about $0.0003. Prices are OpenRouter's on 2026-12-27; details in [docs/EVAL_RESULTS.md](docs/EVAL_RESULTS.md#tokens-and-cost).
 
 ## Architecture
 
@@ -118,7 +132,7 @@ The integration test that runs every file type through the real parser needs the
 
 ## Known limits
 
-- **Quality numbers are not measured yet** for this release (see above). The pipeline, tests and evaluation scripts are complete, but the real-model run is still to do. `MIN_RERANK_SCORE` has no default for real models until it is set from that run; until then "not found" relies on the model saying `NO_ANSWER`.
+- **The quality numbers come from a small test set** (10 documents, 60 questions). They show the pipeline works as designed, not how it does on your documents; run the evals on your own questions before relying on it. The "not found" cutoff (−7) was measured for the default reranker only; with another `RERANK_MODEL` there is no cutoff until you set `MIN_RERANK_SCORE`, and "not found" relies on the model saying `NO_ANSWER`.
 - **English first.** The default reranker is English. For other languages set `RERANK_MODEL=BAAI/bge-reranker-v2-m3-int8`. The built-in "not found" and greeting replies are in English.
 - **Scanned pages are slow:** OCR takes about 16 seconds per image on a CPU. Text PDFs take about 2 seconds per page.
 - **Very small tables** (for example 2 columns × 3 rows) in PDFs can come out as plain lines; their words are still searchable.

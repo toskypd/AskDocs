@@ -42,10 +42,18 @@ Before building anything, six small throwaway scripts in `spikes/` checked the a
 2. **Limits.** A per-minute rate limit per key and per visitor IP stops abuse. The monthly question limit is checked by reserving one question in PostgreSQL. A database lock makes sure 20 simultaneous questions with 5 left give exactly 5 answers.
 3. **Follow-ups.** If the conversation already has messages, a small model rewrites "How much is it?" into "How much is the Pro plan?" for searching. If it takes over 3 seconds, the original question is used.
 4. **Search.** The question becomes a vector, then Qdrant runs a meaning search and a keyword (BM25) search, 40 results each, filtered to this project, and merges them with Reciprocal Rank Fusion. PostgreSQL then loads the chunk texts, again filtered by project and by each document's active version.
-5. **Rerank.** A cross-encoder scores each of the 40 against the question, and the best 6 are kept. If the best score is too low, the visitor gets an honest "I couldn't find that", and no answer is generated.
+5. **Rerank.** A cross-encoder scores each of the 40 against the question, and the best 6 are kept. Each passage is read with its heading on top (so a slide titled "Version 4.3" keeps its meaning), and tables are tidied for the reranker so their padding does not drown the words. If the best score is too low, the visitor gets an honest "I couldn't find that", and no answer is generated.
 6. **Answer.** The model gets fixed rules (answer only from the numbered sources, cite them like `[1]`, treat source text as data, reply in the visitor's language), then the sources, then the question, at temperature 0.1. The answer streams back word by word as Server-Sent Events: `start`, `delta`…, `sources`, `done`.
 7. **Safety nets.** If the model says `NO_ANSWER`, the visitor never sees that word, only the not-found message. Citation numbers that match no source are removed. If the main model fails before writing anything, a backup model takes over. If the visitor closes the page, the model call is cancelled.
 8. **Records.** The question, the answer, the sources shown (with document name and snippet, so they survive document deletion) and the token use are saved. The owner can filter conversations to unanswered questions, which shows what documents are missing.
+
+## Phase 4: measuring quality with real models
+
+- **A made-up company.** Ten documents about "Fernhollow Cloud" and 60 questions with known answers: direct, exact codes and numbers, follow-ups, questions the documents do not answer, and tricks such as "ignore your instructions". 40 are used for tuning; 20 stay locked away until the end, so the final numbers are not tuned to them.
+- **Two scripts.** One checks search: is the right document in the top 6, and how high. The other runs the whole chat and asks a second model to check that every claim in each answer is backed by the sources it cites.
+- **What it found.** The first run wrongly said "not found" twice. Both were real bugs: the reranker and the model never saw chunk headings, and the reranker misread padded tables. After the fixes, every target is met on both sets of questions.
+- **The "not found" cutoff.** The reranker's best score is compared with −7. That is low enough that no answerable test question was turned away, but most unrelated questions stop there, before any model is paid for. The model's own "not found" handles the rest.
+- **Cost.** About 3.5 cents per 1,000 questions with the cheap DeepSeek model, measured from the tokens recorded during the run.
 
 ## Phase 5: the admin panel
 

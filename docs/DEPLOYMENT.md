@@ -30,7 +30,7 @@ Edit `.env`:
 | `OPENROUTER_API_KEY` | your OpenRouter key (answers, rewriting and embeddings) |
 | `OPENAI_API_KEY` | optional; sends embeddings to OpenAI directly |
 | `CHAT_MODEL`, `CHAT_FALLBACK_MODELS`, `REWRITE_MODEL` | OpenRouter model ids, for example `deepseek/deepseek-v4.1-flash` |
-| `MIN_RERANK_SCORE` | the value from `docs/EVAL_RESULTS.md`, or from your own `pnpm eval:retrieval` run |
+| `MIN_RERANK_SCORE` | optional; the default reranker has a measured built-in cutoff of −7 (`docs/EVAL_RESULTS.md`). Set it for another `RERANK_MODEL`, from your own `pnpm eval:retrieval` run |
 | `METRICS_TOKEN` | optional; enables `/metrics` |
 
 `DATABASE_URL`, `REDIS_URL`, `QDRANT_URL` and `DOCS_AI_URL` are set by `docker-compose.prod.yml` for the containers; leave the `.env` values as they are.
