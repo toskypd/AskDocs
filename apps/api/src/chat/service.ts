@@ -11,6 +11,7 @@ import {
   selectSources,
   smallTalk,
   smallTalkReply,
+  sourceSnippet,
 } from '@docchat/core';
 import { chatRepo, type Project, usageRepo } from '@docchat/db';
 import { generateText, type ModelMessage, Output, streamText } from 'ai';
@@ -232,7 +233,7 @@ export async function answerQuestion(
       number: s.number,
       document: s.documentName,
       page: s.page,
-      snippet: snippet(s.text),
+      snippet: sourceSnippet(s.text),
     }));
     emit({ type: 'sources', sources: out });
     await finish(
@@ -263,11 +264,6 @@ export async function answerQuestion(
 
 const roundTimings = (t: Record<string, number>) =>
   Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v)]));
-
-function snippet(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > 280 ? `${flat.slice(0, 277)}...` : flat;
-}
 
 async function rewriteFollowUp(
   deps: ChatDeps,

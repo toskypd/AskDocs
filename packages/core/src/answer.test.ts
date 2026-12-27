@@ -11,6 +11,7 @@ import {
   rerankText,
   selectSources,
   smallTalk,
+  sourceSnippet,
 } from './answer.ts';
 
 const chunk = (text: string, i = 0) => ({
@@ -75,6 +76,15 @@ describe('sources and prompt', () => {
       'Response times\n| Plan | First response |\n| Team | 1 business day |',
     );
     expect(rerankText({ text: 'A - B  -  C' })).toBe('A - B  -  C');
+  });
+
+  it('makes one-line snippets, with table rows readable and long text cut', () => {
+    const table = '| Plan    | First response |\n|---------|----------------|\n| Team    | 1 business day |';
+    expect(sourceSnippet(`Response times\n\n${table}`)).toBe(
+      'Response times Plan · First response; Team · 1 business day;',
+    );
+    expect(sourceSnippet('word '.repeat(100))).toHaveLength(280);
+    expect(sourceSnippet('a  b\n\nc')).toBe('a b c');
   });
 
   it('states the rules, including data-not-instructions and NO_ANSWER, and fences owner instructions', () => {

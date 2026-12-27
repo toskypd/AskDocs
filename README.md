@@ -2,7 +2,9 @@
 
 Upload your documents and get a chat assistant for your website that answers only from them, shows its sources, and says so when it does not know.
 
-<!-- Demo GIF: recorded after the real-model run; see "Known limits". -->
+![An owner uploads four documents and tests the chat (an answer with its source, a follow-up, an honest "not found"), then a visitor asks the widget on a website](docs/demo.gif)
+
+<sub>Real models (DeepSeek V4.1 Flash, `text-embedding-3-small`), made-up company documents; document processing is shown 6× faster. Re-record with `scripts/record-demo.ts`.</sub>
 
 ## Search quality
 

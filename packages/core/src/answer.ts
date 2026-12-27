@@ -73,11 +73,34 @@ const TABLE_DIVIDER = /^\|?[\s:|-]*-[\s:|-]*\|?$/;
  * read at most 512 tokens and score padded tables badly; the words that matter are unchanged.
  */
 export function rerankText(c: Pick<ContextChunk, 'heading' | 'text'>): string {
-  return passageText(c)
+  return compactTables(passageText(c));
+}
+
+function compactTables(text: string): string {
+  return text
     .split('\n')
     .filter((line) => !(line.includes('|') && TABLE_DIVIDER.test(line.trim())))
     .map((line) => (line.includes('|') ? line.replace(/ {2,}/g, ' ') : line))
     .join('\n');
+}
+
+/** Short one-line preview of a source for people: table rows read "Team · Email · 1 day;", not raw Markdown. */
+export function sourceSnippet(text: string, maxLength = 280): string {
+  const flat = compactTables(text)
+    .split('\n')
+    .map((line) =>
+      line.trim().startsWith('|')
+        ? `${line
+            .trim()
+            .replace(/^\|\s*|\s*\|$/g, '')
+            .split(/\s*\|\s*/)
+            .join(' · ')};`
+        : line,
+    )
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return flat.length > maxLength ? `${flat.slice(0, maxLength - 3)}...` : flat;
 }
 
 export interface NumberedSource extends ContextChunk {
