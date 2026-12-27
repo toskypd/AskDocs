@@ -2,7 +2,7 @@ import { generateText, Output, streamText } from 'ai';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { embedTexts } from '../embed.ts';
-import { createAiClients } from '../index.ts';
+import { createAiClients, openRouterEmbeddingId } from '../index.ts';
 import { fakeEmbed } from './embedding.ts';
 import { createFakeChatModel, createFakeRewriteModel, fakeAnswer } from './llm.ts';
 import { fakeRerankScore } from './rerank.ts';
@@ -88,6 +88,27 @@ describe('fake rewrite model', () => {
 });
 
 describe('createAiClients', () => {
+  it('embeds through OpenRouter unless an OpenAI key is set', () => {
+    const live = {
+      ...fakeEnv,
+      AI_PROVIDER: 'live' as const,
+      OPENROUTER_API_KEY: 'k',
+      CHAT_MODEL: 'a/b',
+      REWRITE_MODEL: 'a/b',
+    };
+    const viaRouter = createAiClients(live).embedding.model as { provider: string; modelId: string };
+    expect(viaRouter.provider).toMatch(/openrouter/);
+    expect(viaRouter.modelId).toBe('openai/text-embedding-3-small');
+    const direct = createAiClients({ ...live, OPENAI_API_KEY: 'k' }).embedding.model as { provider: string };
+    expect(direct.provider).toMatch(/openai/);
+    expect(createAiClients(live).embedding.modelId).toBe('text-embedding-3-small');
+  });
+
+  it('adds the openai/ prefix only to bare model names', () => {
+    expect(openRouterEmbeddingId('text-embedding-3-small')).toBe('openai/text-embedding-3-small');
+    expect(openRouterEmbeddingId('qwen/qwen3-embedding-8b')).toBe('qwen/qwen3-embedding-8b');
+  });
+
   it('refuses fakes in production', () => {
     expect(() => createAiClients({ ...fakeEnv, NODE_ENV: 'production' })).toThrow(
       /not allowed in production/,

@@ -27,7 +27,8 @@ Edit `.env`:
 | `DOCS_AI_TOKEN`, `BETTER_AUTH_SECRET` | `openssl rand -hex 32` each |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from Google Cloud Console. Authorised redirect URI: `https://chat.example.com/api/auth/callback/google` |
 | `AI_PROVIDER` | `live` |
-| `OPENAI_API_KEY`, `OPENROUTER_API_KEY` | your keys |
+| `OPENROUTER_API_KEY` | your OpenRouter key (answers, rewriting and embeddings) |
+| `OPENAI_API_KEY` | optional; sends embeddings to OpenAI directly |
 | `CHAT_MODEL`, `CHAT_FALLBACK_MODELS`, `REWRITE_MODEL` | OpenRouter model ids, for example `deepseek/deepseek-v4.1-flash` |
 | `MIN_RERANK_SCORE` | the value from `docs/EVAL_RESULTS.md`, or from your own `pnpm eval:retrieval` run |
 | `METRICS_TOKEN` | optional; enables `/metrics` |

@@ -43,7 +43,16 @@ describe('parseServerEnv', () => {
   });
 
   it('requires keys and models for live AI', () => {
-    expect(() => parseServerEnv({ ...base, AI_PROVIDER: 'live' })).toThrow(/OPENAI_API_KEY/);
+    expect(() => parseServerEnv({ ...base, AI_PROVIDER: 'live' })).toThrow(/OPENROUTER_API_KEY/);
+    expect(() =>
+      parseServerEnv({
+        ...base,
+        AI_PROVIDER: 'live',
+        OPENROUTER_API_KEY: 'k',
+        CHAT_MODEL: 'a/b',
+        REWRITE_MODEL: 'a/b',
+      }),
+    ).not.toThrow();
   });
 
   it('requires both Google values or neither', () => {

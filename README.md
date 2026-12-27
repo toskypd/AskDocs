@@ -49,15 +49,14 @@ Set in `.env`:
 
 ```bash
 AI_PROVIDER=live
-OPENAI_API_KEY=sk-...            # embeddings (text-embedding-3-small)
-OPENROUTER_API_KEY=sk-or-...     # answers and follow-up rewriting
+OPENROUTER_API_KEY=sk-or-...     # answers, follow-up rewriting and embeddings
 CHAT_MODEL=deepseek/deepseek-v4.1-flash
 CHAT_FALLBACK_MODELS=anthropic/claude-haiku-5.5
 REWRITE_MODEL=deepseek/deepseek-v4.1-flash
 MIN_RERANK_SCORE=               # from your own `pnpm eval:retrieval` run
 ```
 
-Pick any current models on [OpenRouter](https://openrouter.ai/models). Re-upload documents after switching, because real embeddings use a different search collection than the fakes.
+One OpenRouter key is enough: embeddings (`text-embedding-3-small` by default) also go through OpenRouter. Set `OPENAI_API_KEY` as well only if you want embeddings sent to OpenAI directly; the vectors are the same either way. Pick any current models on [OpenRouter](https://openrouter.ai/models). Re-upload documents after switching, because real embeddings use a different search collection than the fakes.
 
 **Cost per 1,000 questions:** _pending the measured run_. It will be worked out from the token use recorded during `pnpm eval:answers` (every answer's input and output tokens are saved). For a rough idea before measuring: one question sends about 3,000 input tokens (instructions plus up to 4,000 tokens of sources) and gets up to 800 back.
 

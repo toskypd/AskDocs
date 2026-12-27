@@ -47,7 +47,6 @@ export function createAiClients(env: AiEnv, fake: FakeLlmOptions = {}): AiClient
       defaultMinRerankScore: FAKE_MIN_RERANK_SCORE,
     };
   }
-  const openai = createOpenAI({ apiKey: env.OPENAI_API_KEY });
   const openrouter = createOpenRouter({ apiKey: env.OPENROUTER_API_KEY });
   const chatIds = [env.CHAT_MODEL, ...env.CHAT_FALLBACK_MODELS.slice(0, 2)].filter((m): m is string =>
     Boolean(m),
@@ -56,7 +55,7 @@ export function createAiClients(env: AiEnv, fake: FakeLlmOptions = {}): AiClient
   return {
     provider: 'live',
     embedding: {
-      model: openai.embedding(env.EMBEDDING_MODEL),
+      model: liveEmbeddingModel(env, openrouter),
       modelId: env.EMBEDDING_MODEL,
       dimensions: env.EMBEDDING_DIMENSIONS,
     },
@@ -65,4 +64,18 @@ export function createAiClients(env: AiEnv, fake: FakeLlmOptions = {}): AiClient
     reranker: docsAiReranker(docsAi, env.RERANK_MODEL),
     defaultMinRerankScore: undefined,
   };
+}
+
+/**
+ * Embeddings go through OpenRouter by default, so one key covers everything. With OPENAI_API_KEY set they go
+ * to OpenAI directly. Either way the same model makes the same vectors, so the search collection is shared.
+ */
+function liveEmbeddingModel(env: AiEnv, openrouter: ReturnType<typeof createOpenRouter>) {
+  if (env.OPENAI_API_KEY) return createOpenAI({ apiKey: env.OPENAI_API_KEY }).embedding(env.EMBEDDING_MODEL);
+  return openrouter.textEmbeddingModel(openRouterEmbeddingId(env.EMBEDDING_MODEL));
+}
+
+/** OpenRouter names models `vendor/model`; a bare OpenAI name such as `text-embedding-3-small` gets `openai/`. */
+export function openRouterEmbeddingId(model: string): string {
+  return model.includes('/') ? model : `openai/${model}`;
 }

@@ -84,7 +84,6 @@ export const serverEnvSchema = z
       });
     }
     if (env.AI_PROVIDER === 'live') {
-      require('OPENAI_API_KEY', 'when AI_PROVIDER=live');
       require('OPENROUTER_API_KEY', 'when AI_PROVIDER=live');
       require('CHAT_MODEL', 'when AI_PROVIDER=live');
       require('REWRITE_MODEL', 'when AI_PROVIDER=live');
