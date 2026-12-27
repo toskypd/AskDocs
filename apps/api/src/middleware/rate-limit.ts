@@ -20,7 +20,11 @@ export const CHAT_LIMITS = {
  * are the real abuse limit. If Redis is down the request is allowed and the failure is logged:
  * the monthly quota (in PostgreSQL) still caps cost, and an outage should not take chat down.
  */
-export function chatRateLimit(redis: Redis, logger: Logger, rules = CHAT_LIMITS): RequestHandler {
+export function chatRateLimit(
+  redis: Redis,
+  logger: Logger,
+  rules: Record<keyof typeof CHAT_LIMITS, RateLimitRule> = CHAT_LIMITS,
+): RequestHandler {
   return async (req, res, next) => {
     const key = keyOf(res.locals);
     const ip = req.ip ?? 'unknown';
