@@ -7,6 +7,8 @@ import {
   cleanCitations,
   formatSources,
   NO_ANSWER,
+  passageText,
+  rerankText,
   selectSources,
   smallTalk,
 } from './answer.ts';
@@ -54,6 +56,25 @@ describe('sources and prompt', () => {
     expect(xml).toContain('<source number="1" document="a&quot;b.pdf" page="1">');
     expect(xml).not.toContain('</source><source number="9">');
     expect(xml.match(/<source /g)).toHaveLength(1);
+  });
+
+  it('puts the heading above the text, so a bare list keeps what it is about', () => {
+    const [s] = selectSources([
+      { ...chunk('- Dark mode in the mobile app.'), heading: 'Release notes > Version 4.3' },
+    ]);
+    expect(formatSources([s as never])).toContain(
+      '>\nRelease notes > Version 4.3\n- Dark mode in the mobile app.\n</source>',
+    );
+    expect(passageText({ heading: '', text: 'plain' })).toBe('plain');
+  });
+
+  it('gives the reranker tables without divider rows or padding', () => {
+    const text =
+      '| Plan    | First response  |\n|---------|:---------------:|\n| Team    | 1 business day  |';
+    expect(rerankText({ heading: 'Response times', text })).toBe(
+      'Response times\n| Plan | First response |\n| Team | 1 business day |',
+    );
+    expect(rerankText({ text: 'A - B  -  C' })).toBe('A - B  -  C');
   });
 
   it('states the rules, including data-not-instructions and NO_ANSWER, and fences owner instructions', () => {

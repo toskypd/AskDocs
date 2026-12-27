@@ -52,8 +52,32 @@ export interface ContextChunk {
   chunkId: string;
   documentName: string;
   page: number | null;
+  /** Heading path of the chunk ("Pricing > Team plan"); empty when the text had no heading. */
+  heading?: string;
   text: string;
   score: number;
+}
+
+/**
+ * The chunk as the reranker and the model see it: its heading, then its text. Without the heading a slide such
+ * as "Version 4.3" under which only a bullet list sits loses what the list is about.
+ */
+export function passageText(c: Pick<ContextChunk, 'heading' | 'text'>): string {
+  return c.heading ? `${c.heading}\n${c.text}` : c.text;
+}
+
+const TABLE_DIVIDER = /^\|?[\s:|-]*-[\s:|-]*\|?$/;
+
+/**
+ * Compact text for the reranker: Markdown table divider rows and column padding removed. Small cross-encoders
+ * read at most 512 tokens and score padded tables badly; the words that matter are unchanged.
+ */
+export function rerankText(c: Pick<ContextChunk, 'heading' | 'text'>): string {
+  return passageText(c)
+    .split('\n')
+    .filter((line) => !(line.includes('|') && TABLE_DIVIDER.test(line.trim())))
+    .map((line) => (line.includes('|') ? line.replace(/ {2,}/g, ' ') : line))
+    .join('\n');
 }
 
 export interface NumberedSource extends ContextChunk {
@@ -74,7 +98,7 @@ export function selectSources(
   const out: NumberedSource[] = [];
   let used = 0;
   for (const c of chunks) {
-    const tokens = countTokens(c.text) + 20;
+    const tokens = countTokens(passageText(c)) + 20;
     if (out.length > 0 && used + tokens > maxTokens) break;
     out.push({ ...c, number: out.length + 1 });
     used += tokens;
@@ -86,7 +110,7 @@ export function formatSources(sources: NumberedSource[]): string {
   return sources
     .map(
       (s) =>
-        `<source number="${s.number}" document="${escapeAttr(s.documentName)}"${s.page ? ` page="${s.page}"` : ''}>\n${escapeBody(s.text)}\n</source>`,
+        `<source number="${s.number}" document="${escapeAttr(s.documentName)}"${s.page ? ` page="${s.page}"` : ''}>\n${escapeBody(passageText(s))}\n</source>`,
     )
     .join('\n');
 }

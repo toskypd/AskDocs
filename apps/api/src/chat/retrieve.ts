@@ -1,5 +1,5 @@
 import { type AiClients, embedTexts } from '@docchat/ai';
-import { CHAT_SETTINGS, type ContextChunk } from '@docchat/core';
+import { CHAT_SETTINGS, type ContextChunk, rerankText } from '@docchat/core';
 import { chatRepo, type Db } from '@docchat/db';
 import type { SearchIndex, SearchMode } from '@docchat/search';
 import type { Logger } from 'pino';
@@ -59,6 +59,7 @@ export async function retrieve(
     chunkId: r.id,
     documentName: r.document.filename,
     page: r.pageStart,
+    heading: r.headingPath,
     text: r.text,
     score: scoreOf.get(r.id) ?? 0,
   }));
@@ -67,7 +68,7 @@ export async function retrieve(
   let reranked = false;
   if (o.rerank !== false && candidates.length > 0) {
     try {
-      const passages = candidates.map((c) => (c.text.length > 2000 ? c.text.slice(0, 2000) : c.text));
+      const passages = candidates.map((c) => rerankText(c).slice(0, 2000));
       const scores = await withTimeout(
         (signal) => deps.ai.reranker.rerank(query, passages, { signal }),
         CHAT_SETTINGS.rerankTimeoutMs,

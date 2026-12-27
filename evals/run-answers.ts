@@ -6,6 +6,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { answerQuestion, reserveQuestion } from '@docchat/api/service';
 import type { StreamEvent } from '@docchat/contracts';
+import { passageText } from '@docchat/core';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { generateText, Output } from 'ai';
 import { z } from 'zod';
@@ -70,7 +71,7 @@ for (const q of questions) {
   const msgId = (events.find((e) => e.type === 'start') as Extract<StreamEvent, { type: 'start' }>).messageId;
   const cited = await s.db.messageSource.findMany({
     where: { messageId: msgId },
-    include: { chunk: { select: { text: true } } },
+    include: { chunk: { select: { text: true, headingPath: true } } },
     orderBy: { order: 'asc' },
   });
   const expectedFound =
@@ -87,7 +88,10 @@ for (const q of questions) {
         prompt: [
           'You check whether an answer is fully supported by its sources. Every factual claim in the answer must be stated in or directly implied by the sources. Citations like [1] refer to the numbered sources.',
           '',
-          ...cited.map((c) => `<source number="${c.order}">\n${c.chunk?.text ?? c.snippet}\n</source>`),
+          ...cited.map(
+            (c) =>
+              `<source number="${c.order}">\n${c.chunk ? passageText({ heading: c.chunk.headingPath, text: c.chunk.text }) : c.snippet}\n</source>`,
+          ),
           '',
           `<question>${q.question}</question>`,
           `<answer>${answer}</answer>`,

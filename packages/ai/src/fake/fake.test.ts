@@ -102,6 +102,10 @@ describe('createAiClients', () => {
     const direct = createAiClients({ ...live, OPENAI_API_KEY: 'k' }).embedding.model as { provider: string };
     expect(direct.provider).toMatch(/openai/);
     expect(createAiClients(live).embedding.modelId).toBe('text-embedding-3-small');
+    expect(
+      createAiClients({ ...live, RERANK_MODEL: 'Xenova/ms-marco-MiniLM-L-6-v2' }).defaultMinRerankScore,
+    ).toBe(-7);
+    expect(createAiClients({ ...live, RERANK_MODEL: 'other' }).defaultMinRerankScore).toBeUndefined();
   });
 
   it('adds the openai/ prefix only to bare model names', () => {
