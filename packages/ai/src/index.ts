@@ -31,14 +31,14 @@ type AiEnv = Pick<
   | 'DOCS_AI_TOKEN'
 >;
 
-// Answers come from the given sources, so hidden reasoning only adds delay and cost (and some models reason by
-// default, spending the output-token limit before any visible text). Models without reasoning ignore this.
 /**
  * Measured "not found" cutoffs per reranker (docs/EVAL_RESULTS.md): low enough that no answerable test question
  * was rejected, with margin. MIN_RERANK_SCORE overrides it; other rerankers have no gate until measured.
  */
 const LIVE_MIN_RERANK_SCORES: Record<string, number> = { 'Xenova/ms-marco-MiniLM-L-6-v2': -7 };
 
+// Answers come from the given sources, so hidden reasoning only adds delay and cost (and some models reason by
+// default, spending the output-token limit before any visible text). Models without reasoning ignore this.
 const NO_REASONING = { reasoning: { effort: 'none' as const } };
 
 export function createAiClients(env: AiEnv, fake: FakeLlmOptions = {}): AiClients {

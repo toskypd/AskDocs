@@ -71,6 +71,10 @@ export function ChatPanel({
         else if (msg.event === 'done') update((t) => ({ ...t, status: 'done', answerable: data.answerable }));
         else if (msg.event === 'error') update((t) => ({ ...t, status: 'error', error: data.message }));
       }
+      // The stream closed without "done" or "error" (for example a dropped connection).
+      update((t) =>
+        t.status === 'streaming' ? { ...t, status: 'error', error: 'The answer was interrupted.' } : t,
+      );
     } catch (err) {
       if (ac.signal.aborted) update((t) => ({ ...t, status: 'stopped' }));
       else update((t) => ({ ...t, status: 'error', error: (err as Error).message }));

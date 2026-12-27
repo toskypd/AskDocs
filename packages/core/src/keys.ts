@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 export type KeyKind = 'publishable' | 'secret';
 
@@ -40,4 +40,15 @@ export function parseApiKey(value: string): { kind: KeyKind } | null {
   const m = /^(pk|sk)_live_[0-9A-Za-z]{32}$/.exec(value);
   if (!m) return null;
   return { kind: m[1] === 'pk' ? 'publishable' : 'secret' };
+}
+
+/**
+ * Constant-time check of a presented bearer token. Compares bytes, not characters: timingSafeEqual throws on
+ * buffers of different byte lengths, which a same-length string with non-ASCII characters would produce.
+ */
+export function tokenMatches(given: string, expected: string | undefined): boolean {
+  if (!expected) return false;
+  const a = Buffer.from(given, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && timingSafeEqual(a, b);
 }

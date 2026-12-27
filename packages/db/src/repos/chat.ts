@@ -29,7 +29,8 @@ export function chatRepo(db: Db) {
 
     async history(conversationId: string, limit: number) {
       const rows = await db.message.findMany({
-        where: { conversationId, status: 'complete' },
+        // An empty assistant message is a placeholder for an answer still streaming; its text is saved at the end.
+        where: { conversationId, status: 'complete', NOT: { role: 'assistant', content: '' } },
         orderBy: { createdAt: 'desc' },
         take: limit,
         select: { role: true, content: true },

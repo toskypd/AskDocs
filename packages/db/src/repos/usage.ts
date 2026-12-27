@@ -19,15 +19,13 @@ export function usageRepo(db: Db) {
         const existing = await tx.usageRecord.findUnique({ where: { requestId } });
         if (existing) {
           if (existing.projectId !== projectId) return { ok: false };
-          if (existing.state === 'released') {
-            await tx.usageRecord.update({ where: { requestId }, data: { state: 'reserved' } });
-          }
-          return { ok: true, repeat: existing.state === 'charged' };
+          if (existing.state !== 'released') return { ok: true, repeat: existing.state === 'charged' };
+          // A released request is retried: it needs room under the limit like a new one.
+          if ((await usedThisMonth(tx, projectId)) >= monthlyLimit) return { ok: false };
+          await tx.usageRecord.update({ where: { requestId }, data: { state: 'reserved' } });
+          return { ok: true, repeat: false };
         }
-        const used = await tx.usageRecord.count({
-          where: { projectId, createdAt: { gte: monthStart() }, state: { in: ['reserved', 'charged'] } },
-        });
-        if (used >= monthlyLimit) return { ok: false };
+        if ((await usedThisMonth(tx, projectId)) >= monthlyLimit) return { ok: false };
         await tx.usageRecord.create({ data: { projectId, requestId, kind: 'question', state: 'reserved' } });
         return { ok: true, repeat: false };
       });
@@ -79,4 +77,10 @@ export function usageRepo(db: Db) {
       };
     },
   };
+}
+
+function usedThisMonth(tx: Pick<Db, 'usageRecord'>, projectId: string) {
+  return tx.usageRecord.count({
+    where: { projectId, createdAt: { gte: monthStart() }, state: { in: ['reserved', 'charged'] } },
+  });
 }

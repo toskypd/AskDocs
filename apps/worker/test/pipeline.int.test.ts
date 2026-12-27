@@ -1,6 +1,9 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { embedTexts } from '@docchat/ai';
 import { documentJobId } from '@docchat/contracts';
+import { chunkId } from '@docchat/core';
+import { documentRepo } from '@docchat/db';
 import { storageKeys } from '@docchat/storage';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { processDocument } from '../src/pipeline.ts';
@@ -78,6 +81,34 @@ describe('document processing', () => {
     expect(await stack.deps.search.countPoints(projectId, docId)).toBe(2);
     expect(await stack.deps.storage.exists(storageKeys.document(projectId, docId, 1))).toBe(false);
     expect(await stack.deps.storage.exists(storageKeys.document(projectId, docId, 2))).toBe(true);
+  });
+
+  it("an older version's clean-up never deletes a newer version that is still indexing", async () => {
+    const projectId = await stack.createProject();
+    const up = await stack.upload(projectId, 'race.md', handbook(30));
+    const docId = up.json.document.id;
+    await stack.waitFor(projectId, docId, ['ready']);
+    // A v2 is mid-indexing (rows and inactive points written) when v1's clean-up runs.
+    const docs = documentRepo(stack.deps.db);
+    const id = chunkId(docId, 2, 0);
+    await docs.replaceChunks(projectId, docId, 2, [
+      { id, index: 0, text: 'v2 text', headingPath: '', pageStart: null, pageEnd: null, tokenCount: 2 },
+    ]);
+    const [dense] = (await embedTexts(stack.pipelineDeps.ai, ['v2 text'])).embeddings;
+    await stack.deps.search.upsertChunks(projectId, docId, 2, [
+      { id, dense: dense as number[], keywordText: 'v2 text' },
+    ]);
+
+    await stack.deps.search.deleteVersionsBefore(projectId, docId, 1);
+    await docs.deleteChunksBefore(docId, 1);
+    expect(await stack.deps.db.chunk.count({ where: { documentId: docId, version: 2 } })).toBe(1);
+    expect(await stack.deps.search.countPoints(projectId, docId)).toBe(3);
+
+    // v2's own clean-up then removes v1 only.
+    await stack.deps.search.deleteVersionsBefore(projectId, docId, 2);
+    await docs.deleteChunksBefore(docId, 2);
+    expect(await stack.deps.db.chunk.count({ where: { documentId: docId } })).toBe(1);
+    expect(await stack.deps.search.countPoints(projectId, docId)).toBe(1);
   });
 
   it('marks a permanent parse error as failed at once with a clear message, and retry works', async () => {

@@ -104,8 +104,9 @@ export function documentRepo(db: Db) {
       ]);
     },
 
-    deleteChunksExcept(documentId: string, keepVersion: number) {
-      return db.chunk.deleteMany({ where: { documentId, version: { not: keepVersion } } });
+    /** Older versions only; a newer version may be processing (see search.deleteVersionsBefore). */
+    deleteChunksBefore(documentId: string, version: number) {
+      return db.chunk.deleteMany({ where: { documentId, version: { lt: version } } });
     },
 
     deleteChunksOfVersion(documentId: string, version: number) {

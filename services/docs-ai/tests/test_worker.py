@@ -35,3 +35,15 @@ def test_crash_restarts(worker):
     assert err.value.code == "PARSER_CRASHED"
     assert err.value.status == 503
     assert worker.parse("/dev/null", "again.txt")["blocks"][0]["text"] == "again.txt"
+
+
+def test_crash_during_startup_is_detected_and_restarted():
+    w = ParseWorker("tests.crash_on_start:target", timeout_seconds=1.5, warm=True, startup_seconds=30)
+    w.start()
+    try:
+        with pytest.raises(ParseError) as err:
+            w.parse("/dev/null", "any.txt")
+        assert err.value.code == "PARSER_CRASHED"
+        assert w.restarts == 1
+    finally:
+        w.stop()

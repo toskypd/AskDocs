@@ -85,15 +85,32 @@ export async function answerQuestion(
     }
   };
 
-  const conversation = await chats.findOrCreateConversation(
-    input.project.id,
-    input.conversationId,
-    input.visitorId,
-    input.source,
-  );
-  const history = await chats.history(conversation.id, CHAT_SETTINGS.historyMessages);
-  await chats.addUserMessage(conversation.id, input.question);
-  const message = await chats.createAssistantMessage(conversation.id);
+  let conversation: Awaited<ReturnType<typeof chats.findOrCreateConversation>>;
+  let history: Awaited<ReturnType<typeof chats.history>>;
+  let message: Awaited<ReturnType<typeof chats.createAssistantMessage>>;
+  try {
+    conversation = await chats.findOrCreateConversation(
+      input.project.id,
+      input.conversationId,
+      input.visitorId,
+      input.source,
+    );
+    history = await chats.history(conversation.id, CHAT_SETTINGS.historyMessages);
+    await chats.addUserMessage(conversation.id, input.question);
+    message = await chats.createAssistantMessage(conversation.id);
+  } catch (err) {
+    // Nothing was answered: give the question back and tell the client, instead of an empty stream.
+    log.error({ err: (err as Error).message }, 'could not start the conversation');
+    if (reserved) await usage.release(uKey).catch(() => undefined);
+    outcome('failed');
+    emit({
+      type: 'error',
+      code: 'INTERNAL',
+      message: 'Something went wrong. Please try again.',
+      requestId: input.requestId,
+    });
+    return;
+  }
   emit({ type: 'start', conversationId: conversation.id, messageId: message.id });
 
   let visible = '';

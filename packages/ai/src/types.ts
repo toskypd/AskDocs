@@ -13,6 +13,6 @@ export interface AiClients {
   chatModels: { id: string; model: LanguageModel }[];
   rewriteModel: { id: string; model: LanguageModel };
   reranker: Reranker;
-  /** Cutoff to use when MIN_RERANK_SCORE is not set. Only the fake reranker has a known scale. */
+  /** Cutoff to use when MIN_RERANK_SCORE is not set. Known for the fake reranker and the default live reranker (measured). */
   defaultMinRerankScore: number | undefined;
 }

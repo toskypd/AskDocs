@@ -1,9 +1,8 @@
-import { timingSafeEqual } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { AiClients } from '@docchat/ai';
 import { type DocumentJobData, emailSignInEnabled, type ServerEnv } from '@docchat/contracts';
-import type { AppMetrics } from '@docchat/core';
+import { type AppMetrics, tokenMatches } from '@docchat/core';
 import type { Db } from '@docchat/db';
 import type { SearchIndex } from '@docchat/search';
 import type { FileStorage } from '@docchat/storage';
@@ -49,7 +48,7 @@ export function createApp(deps: AppDeps): Express {
   app.get('/metrics', (req, res) => {
     const token = deps.env.METRICS_TOKEN;
     const given = /^Bearer\s+(.+)$/i.exec(req.get('authorization') ?? '')?.[1] ?? '';
-    if (!token || given.length !== token.length || !timingSafeEqual(Buffer.from(given), Buffer.from(token))) {
+    if (!tokenMatches(given, token)) {
       res.status(404).end();
       return;
     }

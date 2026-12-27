@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateApiKey, hashApiKey, parseApiKey } from './keys.ts';
+import { generateApiKey, hashApiKey, parseApiKey, tokenMatches } from './keys.ts';
 
 describe('API keys', () => {
   it('generates keys with the right prefix and a stored hash that is not the key', () => {
@@ -26,5 +26,14 @@ describe('API keys', () => {
     expect(parseApiKey(generateApiKey('secret').plaintext)).toEqual({ kind: 'secret' });
     expect(parseApiKey('pk_live_short')).toBeNull();
     expect(parseApiKey('Bearer pk_live_x')).toBeNull();
+  });
+
+  it('compares bearer tokens by bytes, never throwing on non-ASCII input', () => {
+    expect(tokenMatches('abc', 'abc')).toBe(true);
+    expect(tokenMatches('abd', 'abc')).toBe(false);
+    expect(tokenMatches('abc', undefined)).toBe(false);
+    expect(tokenMatches('', '')).toBe(false);
+    // Same character length, different byte length: must return false, not throw.
+    expect(tokenMatches('é', 'e')).toBe(false);
   });
 });

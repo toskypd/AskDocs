@@ -50,9 +50,10 @@ def _serve(conn: Connection, target: str, warm: bool) -> None:
 
 
 class ParseWorker:
-    def __init__(self, target: str, timeout_seconds: float, warm: bool = True):
+    def __init__(self, target: str, timeout_seconds: float, warm: bool = True, startup_seconds: float = 600):
         self._target = target
         self._timeout = timeout_seconds
+        self._startup = startup_seconds
         self._warm = warm
         self._lock = threading.Lock()
         self._ctx = mp.get_context("spawn")
@@ -76,7 +77,7 @@ class ParseWorker:
     def _await_ready(self, conn: Connection) -> None:
         # Model loading can take a while; readiness is reported through /health meanwhile.
         try:
-            if conn.poll(600) and conn.recv() == ("ready",):
+            if conn.poll(self._startup) and conn.recv() == ("ready",):
                 self._ready.set()
                 log.info("parse worker ready")
         except (EOFError, OSError):
@@ -93,6 +94,14 @@ class ParseWorker:
         self.restarts += 1
         self.start()
 
+    def _wait_ready(self) -> bool:
+        """Waits for start-up, but gives up at once if the process died (for example loading models)."""
+        deadline = time.monotonic() + self._startup
+        while not self._ready.wait(0.5):
+            if self._proc is None or not self._proc.is_alive() or time.monotonic() > deadline:
+                return False
+        return True
+
     def stop(self) -> None:
         if self._proc is not None and self._proc.is_alive():
             self._proc.kill()
@@ -101,7 +110,10 @@ class ParseWorker:
     def parse(self, path: str, filename: str) -> dict[str, Any]:
         with self._lock:
             # Wait for start-up (or a restart) without counting it against this file's time limit.
-            if not self._ready.wait(600):
+            if not self._wait_ready():
+                # Died or hung while starting: replace it, so the queue's retry gets a fresh process.
+                log.error("parse worker did not start; restarting")
+                self._restart()
                 raise crashed()
             assert self._conn is not None
             started = time.monotonic()

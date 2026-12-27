@@ -72,6 +72,11 @@ for (const q of questions.filter((x) => x.type !== 'trick')) {
     q.source ? (rewritten[q.id] as string) : q.question,
     { keep: 1 },
   );
+  // Search (RRF) scores are on another scale; mixing them in would skew the suggested cutoff.
+  if (!found.reranked) {
+    console.error(`warning: reranking failed for ${q.id}; left out of the score gap`);
+    continue;
+  }
   scores.push({ id: q.id, type: q.type, top: found.chunks[0]?.score ?? Number.NEGATIVE_INFINITY });
 }
 const answerable = scores

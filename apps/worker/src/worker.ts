@@ -72,13 +72,17 @@ export function startDocumentWorker(
   worker.on('failed', async (job, err) => {
     if (!job) return;
     const final = err instanceof UnrecoverableError || job.attemptsMade >= (job.opts.attempts ?? 1);
-    if (final && !(err instanceof UnrecoverableError)) {
+    if (!final || err instanceof UnrecoverableError) return;
+    try {
       await docs.markFailed(
         job.data.documentId,
         job.data.version,
         'PROCESSING_FAILED',
         'Processing failed after several attempts. Use Retry to try again.',
       );
+    } catch (markErr) {
+      // The document stays in its processing state; the sweeper re-queues it later.
+      deps.logger.error({ err: markErr, documentId: job.data.documentId }, 'could not mark document failed');
     }
   });
   worker.on('error', (err) => deps.logger.error({ err }, 'worker error'));

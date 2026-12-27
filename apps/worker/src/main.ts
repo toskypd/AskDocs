@@ -1,8 +1,7 @@
-import { timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createAiClients, createDocsAiClient } from '@docchat/ai';
 import { EnvError, parseServerEnv } from '@docchat/contracts';
-import { createMetrics } from '@docchat/core';
+import { createMetrics, tokenMatches } from '@docchat/core';
 import { createDb } from '@docchat/db';
 import { collectionName, createSearchIndex } from '@docchat/search';
 import { createStorage } from '@docchat/storage';
@@ -59,13 +58,8 @@ const health =
     ? createServer((req, res) => {
         if (req.url === '/metrics') {
           // Same rule as the API: only with METRICS_TOKEN, compared in constant time.
-          const token = env.METRICS_TOKEN ?? '';
           const given = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')?.[1] ?? '';
-          const allowed =
-            token !== '' &&
-            given.length === token.length &&
-            timingSafeEqual(Buffer.from(given), Buffer.from(token));
-          if (!allowed) return void res.writeHead(404).end();
+          if (!tokenMatches(given, env.METRICS_TOKEN)) return void res.writeHead(404).end();
           return void res
             .writeHead(200, { 'content-type': 'text/plain; version=0.0.4' })
             .end(metrics.registry.render());

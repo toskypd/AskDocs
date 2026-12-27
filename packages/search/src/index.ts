@@ -108,7 +108,7 @@ export function createSearchIndex(options: SearchIndexOptions) {
     },
 
     /**
-     * Makes one version searchable. Older versions stay searchable until deleteVersionsExcept runs, and
+     * Makes one version searchable. Older versions stay searchable until deleteVersionsBefore runs, and
      * PostgreSQL's activeVersion decides which chunks are used meanwhile, so visitors never see a gap.
      */
     async activateVersion(projectId: string, documentId: string, version: number) {
@@ -121,12 +121,15 @@ export function createSearchIndex(options: SearchIndexOptions) {
       });
     },
 
-    async deleteVersionsExcept(projectId: string, documentId: string, keepVersion: number) {
+    /**
+     * Removes versions older than `version`. Never newer ones: a newer upload may be indexing right now, and
+     * this version's clean-up must not delete its points.
+     */
+    async deleteVersionsBefore(projectId: string, documentId: string, version: number) {
       await client.delete(C, {
         wait: true,
         filter: {
-          must: docFilter(projectId, documentId).must,
-          must_not: [{ key: 'version', match: { value: keepVersion } }],
+          must: [...docFilter(projectId, documentId).must, { key: 'version', range: { lt: version } }],
         },
       });
     },

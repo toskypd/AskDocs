@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 const appUrl = new URL(process.env.APP_URL ?? 'http://localhost:3000');
-const apiPort = process.env.PORT ?? new URL(process.env.API_URL ?? 'http://localhost:4000').port ?? '4000';
+const apiPort = process.env.PORT ?? (new URL(process.env.API_URL ?? 'http://localhost:4000').port || '4000');
 const env = { ...process.env, API_URL: `http://localhost:${apiPort}`, PORT: apiPort };
 
 const processes: [string, string, string[], NodeJS.ProcessEnv][] = [

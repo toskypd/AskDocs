@@ -29,6 +29,12 @@ export class PermanentError extends Error {
 export type PipelineResult = 'ready' | 'superseded' | 'gone' | 'already-ready';
 
 const EMBED_BATCH = 64;
+const PARSE_TIMEOUT_MS = 6 * 60_000;
+const EMBED_BATCH_TIMEOUT_MS = 2 * 60_000;
+
+/** The job's own signal (BullMQ cancels it on shutdown) plus a time limit, so a hung call cannot block a job. */
+const withTimeout = (signal: AbortSignal | undefined, ms: number) =>
+  signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
 
 /**
  * parse -> chunk -> embed -> index -> switch version -> ready.
@@ -67,7 +73,7 @@ export async function processDocument(
     const file = await storage.get(storageKeys.document(job.projectId, doc.id, job.version));
     let parsed: Awaited<ReturnType<DocsAiClient['parse']>>;
     try {
-      parsed = await docsAi.parse(file, doc.filename, { signal: signal ?? AbortSignal.timeout(6 * 60_000) });
+      parsed = await docsAi.parse(file, doc.filename, { signal: withTimeout(signal, PARSE_TIMEOUT_MS) });
     } catch (err) {
       if (err instanceof DocsAiError && err.permanent) throw new PermanentError(err.code, err.message);
       throw err;
@@ -95,7 +101,8 @@ export async function processDocument(
     const texts = rows.map((c) => embeddingText(doc.filename, c.headingPath, c.text));
     const vectors: number[][] = [];
     for (let i = 0; i < texts.length; i += EMBED_BATCH) {
-      const { embeddings } = await embedTexts(ai, texts.slice(i, i + EMBED_BATCH), signal);
+      const batch = texts.slice(i, i + EMBED_BATCH);
+      const { embeddings } = await embedTexts(ai, batch, withTimeout(signal, EMBED_BATCH_TIMEOUT_MS));
       vectors.push(...embeddings);
     }
 
@@ -114,8 +121,9 @@ export async function processDocument(
     ) {
       throw new Superseded();
     }
-    await search.deleteVersionsExcept(job.projectId, doc.id, job.version);
-    await docs.deleteChunksExcept(doc.id, job.version);
+    // Older versions only: a newer upload may already be indexing, and its points must survive.
+    await search.deleteVersionsBefore(job.projectId, doc.id, job.version);
+    await docs.deleteChunksBefore(doc.id, job.version);
     await deleteOlderFiles(storage, job.projectId, doc.id, job.version);
     deps.metrics?.documentStepMs.observe(performance.now() - stepStarted, { step: stepName });
     deps.metrics?.documentStepMs.observe(performance.now() - jobStarted, { step: 'total' });

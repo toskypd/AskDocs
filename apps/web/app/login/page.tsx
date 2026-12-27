@@ -12,7 +12,7 @@ interface Methods {
 }
 
 function LoginForm() {
-  const next = useSearchParams().get('next') || '/projects';
+  const next = safeNext(useSearchParams().get('next'));
   const [methods, setMethods] = useState<Methods | null>(null);
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
   const [email, setEmail] = useState('');
@@ -113,4 +113,9 @@ export default function LoginPage() {
       <LoginForm />
     </Suspense>
   );
+}
+
+/** Only paths on this site: "//evil.example" or "javascript:..." would send people elsewhere after sign-in. */
+function safeNext(value: string | null): string {
+  return value && /^\/(?![/\\])/.test(value) ? value : '/projects';
 }

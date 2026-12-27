@@ -1,4 +1,5 @@
 import { createFakeChatModel } from '@docchat/ai';
+import { usageRepo } from '@docchat/db';
 import { answerText, readSse } from '@docchat/testkit';
 import { MockLanguageModelV4 } from 'ai/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -255,6 +256,18 @@ describe('chat API', () => {
     expect(limited).toHaveLength(15);
     expect(limited[0]?.json.error.code).toBe('QUOTA_EXCEEDED');
     expect(await stack.deps.db.usageRecord.count({ where: { projectId: p, state: 'charged' } })).toBe(5);
+  });
+
+  it('a released request retried later still respects the monthly limit', async () => {
+    const p = await stack.createProject('Quota retry');
+    const usage = usageRepo(stack.deps.db);
+    expect(await usage.reserve(p, `${p}:first`, 1)).toEqual({ ok: true, repeat: false });
+    await usage.release(`${p}:first`);
+    expect(await usage.reserve(p, `${p}:second`, 1)).toEqual({ ok: true, repeat: false });
+    // The first request is retried while the only slot is taken: refused, not over the limit.
+    expect(await usage.reserve(p, `${p}:first`, 1)).toEqual({ ok: false });
+    await usage.release(`${p}:second`);
+    expect(await usage.reserve(p, `${p}:first`, 1)).toEqual({ ok: true, repeat: false });
   });
 
   it('a retry with the same request id is not charged twice', async () => {

@@ -71,13 +71,27 @@ export function documentRoutes(deps: AppDeps): Router {
         const version = existing.latestVersion + 1;
         const storageKey = storageKeys.document(p.id, existing.id, version);
         await deps.storage.putFile(storageKey, file.tempPath);
-        const { count } = await docs.newVersion(p.id, existing.id, {
-          sha256: file.sha256,
-          sizeBytes: file.sizeBytes,
-          mimeType: type.mimeType,
-          version,
-          storageKey,
-        });
+        let count: number;
+        try {
+          ({ count } = await docs.newVersion(p.id, existing.id, {
+            sha256: file.sha256,
+            sizeBytes: file.sizeBytes,
+            mimeType: type.mimeType,
+            version,
+            storageKey,
+          }));
+        } catch (err) {
+          await deps.storage.delete(storageKey);
+          if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+            // The same content was uploaded at the same moment by another request, which won.
+            const winner = await docs.findBySha(p.id, file.sha256);
+            if (winner) {
+              res.status(200).json({ document: documentView(winner), duplicate: true });
+              return;
+            }
+          }
+          throw err;
+        }
         if (count === 0) {
           await deps.storage.delete(storageKey);
           throw new AppError(
@@ -85,7 +99,10 @@ export function documentRoutes(deps: AppDeps): Router {
             'This document is being replaced by another upload. Try again in a moment.',
           );
         }
-        await enqueueDocument(deps, { projectId: p.id, documentId: existing.id, version });
+        // As for new documents: if this fails, the sweeper adds the job within a few minutes.
+        await enqueueDocument(deps, { projectId: p.id, documentId: existing.id, version }).catch((err) =>
+          deps.logger.error({ err, documentId: existing.id }, 'enqueue failed; sweeper will retry'),
+        );
         const updated = await docs.getForProject(p.id, existing.id);
         res.status(202).json({ document: documentView(updated as Document), replaced: true });
         return;

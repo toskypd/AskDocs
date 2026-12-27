@@ -67,6 +67,18 @@ docker compose -f docker-compose.prod.yml exec api node -e "fetch('http://127.0.
 
 `/readyz` checks PostgreSQL, Valkey, Qdrant and the parser.
 
+## Smoke test
+
+Before a real deployment you can try the production images on any machine, with the offline fakes and the test-only login (never use this overlay for a real deployment):
+
+```bash
+cp .env.example .env.smoke   # fill in the two secrets and POSTGRES_PASSWORD; leave AI keys empty
+ENV_FILE=.env.smoke docker compose -f docker-compose.prod.yml -f docker-compose.smoke.yml up -d --build --wait
+node scripts/smoke.ts http://localhost:3000
+```
+
+It signs in, creates a project, uploads a file, waits until it is ready, asks a question with an API key and checks the widget script. On a real deployment, run `SMOKE_SK_KEY=sk_live_... node scripts/smoke.ts https://chat.example.com` to ask one question with a real key.
+
 ## Logs and metrics
 
 - Logs are JSON on standard output: `docker compose -f docker-compose.prod.yml logs -f api worker`. Every API log line carries `requestId`; it is also returned in the `X-Request-Id` header and in every error body, so a user's error report can be matched to a log line. Keys, cookies, questions and document text are not logged at the normal level.
