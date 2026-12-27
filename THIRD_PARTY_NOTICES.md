@@ -26,7 +26,6 @@ This project is MIT licensed (see [LICENSE](LICENSE)). It depends on the softwar
 | vitest | MIT | tests |
 | testcontainers | MIT | integration tests |
 | @playwright/test | Apache-2.0 | end-to-end tests |
-| promptfoo | MIT | answer-quality tests |
 
 ## Python service
 

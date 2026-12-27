@@ -244,3 +244,21 @@ Full numbers in docs/EVAL_RESULTS.md. All pass marks met on the tuning and held-
 - **Recorded from the real app with real models**, not mocked: `scripts/record-demo.ts` (Playwright video) and `scripts/make-demo-gif.sh` (ffmpeg: document processing 6× faster, 960 px, 10 fps, 128-colour palette, 4.8 MB). It uses the made-up Fernhollow documents only.
 - **Fixed while recording: source snippets showed raw Markdown tables** (`| Plan | Channels |---|...`) under answers in the admin chat and in the API's `sources` event. `sourceSnippet()` in core now drops divider rows and reads rows as "Team · Email and chat · 1 business day;". The model and the reranker are unaffected.
 - The Next.js development badge is hidden in the recording only; production builds do not show it.
+
+## Code review while writing the walkthrough (2026-12-27)
+
+Writing `docs/walkthrough/` meant reading every file closely. That review found real bugs, all fixed in one commit with tests where it mattered:
+
+- **Version clean-up race (data loss):** clean-up deleted every version except the finished one, so a newer upload still indexing could lose its points and chunks. Now only older versions are deleted (`deleteVersionsBefore`, `deleteChunksBefore`); a new integration test reproduces the case.
+- **No timeout on hung calls in the worker:** BullMQ always passes a signal, so the `signal ?? timeout` fallback never applied. Parse and embedding calls now combine the job signal with a timeout (`AbortSignal.any`).
+- **`/metrics` token check could throw:** a string-length check before `timingSafeEqual` (which needs equal byte lengths) let a non-ASCII token crash the worker. Now `tokenMatches()` in core compares bytes; unit-tested.
+- **Quota:** a retried request whose reservation had been released was re-reserved without checking the limit. A database error before the answer started left the reservation in place and sent an empty stream; it is now released and an `error` event is sent.
+- **History:** the empty placeholder for an answer still streaming could appear in a parallel request's history; it is now skipped.
+- **Replace upload:** two identical uploads at once caused a 500 and a stray file; a queue outage caused a 500 although the sweeper would recover. Both now behave like the new-document path.
+- **Sweeper skipped stuck documents with a finished job:** if marking a document failed did not work, its failed job (kept in Valkey) made the sweeper skip it forever. A finished job is now removed and the document re-queued; an integration test fails on the old code.
+- **Parser start-up crash:** a parse process that died while loading models was never replaced; now it is detected within half a second and restarted. A Python test covers it.
+- **Login open redirect:** `?next=` is now limited to same-site paths.
+- **Admin chat:** a stream that closed without `done` left the input disabled; it now shows an error.
+- **Evals:** the trick-answer check no longer matches ordinary words like "arrive"; the cutoff statistics skip questions whose reranking failed.
+
+Smaller issues found but left for later are listed at the end of each walkthrough chapter's sections where they occur (for example: the SDK retries `QUOTA_EXCEEDED`, the widget redraws the whole log on every streamed piece, and BM25 word statistics are shared across projects in one collection).

@@ -162,6 +162,23 @@ describe('document processing', () => {
     expect(doc.activeVersion).toBe(2);
   });
 
+  it('the sweeper re-queues a document stuck in processing whose job already failed', async () => {
+    const projectId = await stack.createProject();
+    stack.fake!.behaviour.failures.push({ status: 422, code: 'PASSWORD_PROTECTED', message: 'Locked.' });
+    const up = await stack.upload(projectId, 'stuck.md', 'Stuck text.');
+    const id = up.json.document.id;
+    await stack.waitFor(projectId, id, ['failed']);
+    const jobId = documentJobId(id, 1);
+    expect(await (await stack.worker!.queue.getJob(jobId))?.getState()).toBe('failed');
+    // As if marking it failed had not worked: still "parsing", long ago, with the failed job kept in the queue.
+    await stack.deps.db.document.update({
+      where: { id },
+      data: { status: 'parsing', updatedAt: new Date(Date.now() - 60 * 60_000) },
+    });
+    await stack.worker!.sweep();
+    await stack.waitFor(projectId, id, ['ready']);
+  });
+
   it('rejects unsupported, disguised and oversized files, and dedupes identical uploads', async () => {
     const projectId = await stack.createProject();
     expect((await stack.upload(projectId, 'tool.exe', 'MZ\x90\x00binary')).status).toBe(415);

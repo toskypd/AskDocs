@@ -95,7 +95,14 @@ export function startDocumentWorker(
     );
     for (const d of stale) {
       const jobId = documentJobId(d.id, d.latestVersion);
-      if (await queue.getJob(jobId)) continue;
+      const existing = await queue.getJob(jobId);
+      if (existing) {
+        // A waiting or running job will finish the work. A finished one (failed or completed) whose document
+        // is still stuck (for example marking it failed did not work) is removed so it can be queued again.
+        const state = await existing.getState();
+        if (state !== 'failed' && state !== 'completed') continue;
+        await existing.remove();
+      }
       await queue.add(
         'process',
         { projectId: d.projectId, documentId: d.id, version: d.latestVersion },
