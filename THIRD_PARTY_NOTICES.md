@@ -79,3 +79,6 @@ These packages are installed but never shipped or loaded by the running app:
 | --- | --- | --- |
 | elkjs | EPL-2.0 | Graph layout inside Prisma Studio, part of the `prisma` CLI |
 | lightningcss | MPL-2.0 | CSS build tool bundled with Vite and Tailwind CSS, used only at build time |
+| caniuse-lite | CC-BY-4.0 | Browser support data from the Can I Use project (caniuse.com, by Alexis Deveria), used by Next.js at build time |
+
+Removed on purpose: `sharp` (its libvips binary is LGPL-3.0). It is Next.js's optional image optimiser, which the admin panel does not use.

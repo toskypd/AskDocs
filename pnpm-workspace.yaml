@@ -22,3 +22,8 @@ minimumReleaseAgeExclude:
   - "@testcontainers/qdrant@12.2.4"
   - testcontainers@12.2.4
   - bullmq@6.9.3
+
+# sharp (libvips is LGPL-3.0) is Next.js's optional image optimiser. The admin panel does not use
+# next/image, so it is removed and image optimisation is off (next.config.ts).
+overrides:
+  sharp: "-"
