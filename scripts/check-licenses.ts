@@ -21,7 +21,8 @@ const EXCEPTIONS: Record<string, string> = {
   elkjs: 'EPL-2.0. Graph layout used only by Prisma Studio inside the prisma CLI; never loaded by the app.',
   lightningcss: 'MPL-2.0. CSS build tool bundled with Vite and Tailwind; used at build time, not shipped.',
   'lightningcss-linux-x64-gnu': 'MPL-2.0. Platform binary of lightningcss (see above).',
-  'caniuse-lite': 'CC-BY-4.0. Browser support data used by Next.js at build time; attribution in THIRD_PARTY_NOTICES.md.',
+  'caniuse-lite':
+    'CC-BY-4.0. Browser support data used by Next.js at build time; attribution in THIRD_PARTY_NOTICES.md.',
 };
 
 type Entry = { name: string; versions: string[]; license: string };

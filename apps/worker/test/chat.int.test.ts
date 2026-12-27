@@ -335,6 +335,26 @@ describe('chat API', () => {
     ).toBe(true);
   });
 
+  it('serves metrics only with the metrics token, and counts outcomes', async () => {
+    await askJson(skA, 'How long do Pro plan refunds take?');
+    await askJson(skA, 'Do you sell submarines?');
+    expect((await fetch(`${stack.baseUrl}/metrics`)).status).toBe(404);
+    (stack.deps.env as { METRICS_TOKEN?: string }).METRICS_TOKEN = 'metrics-test-token';
+    expect(
+      (await fetch(`${stack.baseUrl}/metrics`, { headers: { authorization: 'Bearer wrong-token-here!!' } }))
+        .status,
+    ).toBe(404);
+    const res = await fetch(`${stack.baseUrl}/metrics`, {
+      headers: { authorization: 'Bearer metrics-test-token' },
+    });
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toMatch(/docchat_chat_answers_total\{outcome="answered"\} \d+/);
+    expect(text).toMatch(/docchat_chat_answers_total\{outcome="not_found"\} \d+/);
+    expect(text).toMatch(/docchat_chat_step_ms_count\{step="rerank"\} \d+/);
+    expect(text).toContain('docchat_http_requests_total{method="POST",route="/v1/chat",status="2xx"}');
+  });
+
   it('rejects questions over 2,000 characters', async () => {
     const { status, json } = await askJson(skA, 'x'.repeat(2001));
     expect(status).toBe(400);

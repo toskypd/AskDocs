@@ -41,8 +41,13 @@ export function startDocumentWorker(
     DOCUMENT_QUEUE,
     async (job: Job<DocumentJobData>, _token, signal) => {
       try {
-        return await processDocument(deps, job.data, signal);
+        const result = await processDocument(deps, job.data, signal);
+        deps.metrics?.documentJobs.inc({ result });
+        return result;
       } catch (err) {
+        deps.metrics?.documentJobs.inc({
+          result: err instanceof PermanentError ? 'failed_permanent' : 'failed_temporary',
+        });
         if (err instanceof PermanentError) {
           await docs.markFailed(job.data.documentId, job.data.version, err.code, err.message);
           // Tells BullMQ not to retry.

@@ -34,6 +34,7 @@ export interface AskInput {
 export type Emit = (event: StreamEvent) => void;
 
 export interface ChatDeps extends Pick<AppDeps, 'db' | 'search' | 'ai' | 'env'> {
+  metrics?: AppDeps['metrics'] | undefined;
   minRerankScore: number | undefined;
 }
 
@@ -69,6 +70,12 @@ export async function answerQuestion(
   const usage = usageRepo(deps.db);
   const uKey = usageKey(input);
   const log = input.log;
+  const metrics = deps.metrics;
+  const startedAt = performance.now();
+  const outcome = (name: string) => {
+    metrics?.chatAnswers.inc({ outcome: name });
+    metrics?.chatStepMs.observe(performance.now() - startedAt, { step: 'total' });
+  };
   let charged = false;
   const charge = async () => {
     if (reserved && !charged) {
@@ -124,13 +131,20 @@ export async function answerQuestion(
       await send(smallTalkReply(talk, input.project.assistantName));
       await finish('complete', true, [], [], []);
       emit({ type: 'done', answerable: true });
+      outcome('small_talk');
       return;
     }
 
+    let t = performance.now();
     const searchQuery = history.length
       ? await rewriteFollowUp(deps, history, input.question, log)
       : input.question;
+    if (history.length) metrics?.chatStepMs.observe(performance.now() - t, { step: 'rewrite' });
     const found = await retrieve({ ...deps, logger: log }, input.project.id, searchQuery);
+    metrics?.chatStepMs.observe(found.timings.embedMs, { step: 'embed' });
+    metrics?.chatStepMs.observe(found.timings.searchMs, { step: 'search' });
+    metrics?.chatStepMs.observe(found.timings.rerankMs, { step: 'rerank' });
+    if (!found.reranked && found.chunks.length) metrics?.errors.inc({ area: 'rerank', code: 'FALLBACK' });
     const best = found.chunks[0];
     const gate = found.reranked ? deps.minRerankScore : undefined;
     log.info(
@@ -148,6 +162,7 @@ export async function answerQuestion(
       await send(NOT_FOUND_MESSAGE);
       await finish('complete', false, [], [], []);
       emit({ type: 'done', answerable: false });
+      outcome('not_found');
       return;
     }
 
@@ -163,7 +178,9 @@ export async function answerQuestion(
     });
 
     const filter = new AnswerStreamFilter(sources.length);
+    t = performance.now();
     const stream = await startWithFallback(deps, instructions, messages, input.signal, log);
+    metrics?.chatStepMs.observe(performance.now() - t, { step: 'first_token' });
     let failed = false;
     try {
       for (;;) {
@@ -188,6 +205,8 @@ export async function answerQuestion(
     );
 
     if (failed) {
+      outcome('failed');
+      metrics?.errors.inc({ area: 'llm', code: 'STREAM_FAILED' });
       await finish('failed', null, [], [], []);
       emit({
         type: 'error',
@@ -201,6 +220,7 @@ export async function answerQuestion(
       await send(NOT_FOUND_MESSAGE);
       await finish('complete', false, [], [], []);
       emit({ type: 'done', answerable: false });
+      outcome('not_found');
       return;
     }
 
@@ -223,14 +243,18 @@ export async function answerQuestion(
       cited.map((s) => s.score),
     );
     emit({ type: 'done', answerable: true });
+    outcome('answered');
   } catch (err) {
     if (input.signal.aborted) {
+      outcome('cancelled');
       await finish('cancelled', null, [], [], []).catch(() => undefined);
       log.info('visitor closed the connection; answer cancelled');
       return;
     }
     await finish('failed', null, [], [], []).catch(() => undefined);
     const code = err instanceof AppError ? err.code : 'INTERNAL';
+    outcome('failed');
+    metrics?.errors.inc({ area: 'chat', code });
     const msg = err instanceof AppError ? err.message : 'Something went wrong while answering.';
     if (!(err instanceof AppError)) log.error({ err }, 'answer failed');
     emit({ type: 'error', code, message: msg, requestId: input.requestId });

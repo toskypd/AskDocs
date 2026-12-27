@@ -1,6 +1,8 @@
+import { timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createAiClients, createDocsAiClient } from '@docchat/ai';
 import { EnvError, parseServerEnv } from '@docchat/contracts';
+import { createMetrics } from '@docchat/core';
 import { createDb } from '@docchat/db';
 import { collectionName, createSearchIndex } from '@docchat/search';
 import { createStorage } from '@docchat/storage';

@@ -1,0 +1,14 @@
+# Overlay for the smoke test: the production images, but with the offline fakes and the test login,
+# so it runs without paid keys. Never use this file for a real deployment.
+x-smoke-env: &smoke-env
+  NODE_ENV: development
+  AI_PROVIDER: fake
+  E2E_TEST_LOGIN: "true"
+
+services:
+  migrate: { environment: *smoke-env }
+  api: { environment: *smoke-env }
+  worker:
+    environment:
+      <<: *smoke-env
+      WORKER_HEALTH_PORT: "4091"

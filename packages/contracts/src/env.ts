@@ -67,6 +67,8 @@ export const serverEnvSchema = z
     RERANK_MODEL: z.string().min(1).default('Xenova/ms-marco-MiniLM-L-6-v2'),
     MIN_RERANK_SCORE: optionalNumber,
 
+    /** When set, GET /metrics is served to requests with `Authorization: Bearer <token>`. */
+    METRICS_TOKEN: optionalString,
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
     E2E_TEST_LOGIN: bool,
   })

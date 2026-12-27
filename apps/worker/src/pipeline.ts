@@ -1,6 +1,6 @@
 import { type AiClients, type DocsAiClient, DocsAiError, embedTexts } from '@docchat/ai';
 import type { DocumentJobData } from '@docchat/contracts';
-import { chunkBlocks, chunkId, embeddingText } from '@docchat/core';
+import { type AppMetrics, chunkBlocks, chunkId, embeddingText } from '@docchat/core';
 import { type Db, documentRepo } from '@docchat/db';
 import type { SearchIndex } from '@docchat/search';
 import { type FileStorage, storageKeys } from '@docchat/storage';
@@ -13,6 +13,7 @@ export interface PipelineDeps {
   ai: AiClients;
   search: SearchIndex;
   logger: Logger;
+  metrics?: AppMetrics | undefined;
 }
 
 /** A failure that retrying cannot fix (locked or broken file, no text). Shown to the owner as-is. */
@@ -48,7 +49,14 @@ export async function processDocument(
   if (doc.latestVersion !== job.version) return 'superseded';
   if (doc.status === 'ready' && doc.activeVersion === job.version) return 'already-ready';
 
+  const jobStarted = performance.now();
+  let stepStarted = jobStarted;
+  let stepName = '';
+  const STEP_METRIC = { parsing: 'parse', chunking: 'chunk', embedding: 'embed', indexing: 'index' } as const;
   const step = async (status: 'parsing' | 'chunking' | 'embedding' | 'indexing') => {
+    if (stepName) deps.metrics?.documentStepMs.observe(performance.now() - stepStarted, { step: stepName });
+    stepName = STEP_METRIC[status];
+    stepStarted = performance.now();
     if (signal?.aborted) throw signal.reason ?? new Error('aborted');
     if (!(await docs.setStatus(doc.id, job.version, status))) throw new Superseded();
   };
@@ -109,7 +117,9 @@ export async function processDocument(
     await search.deleteVersionsExcept(job.projectId, doc.id, job.version);
     await docs.deleteChunksExcept(doc.id, job.version);
     await deleteOlderFiles(storage, job.projectId, doc.id, job.version);
-    log.info({ chunks: rows.length }, 'document ready');
+    deps.metrics?.documentStepMs.observe(performance.now() - stepStarted, { step: stepName });
+    deps.metrics?.documentStepMs.observe(performance.now() - jobStarted, { step: 'total' });
+    log.info({ chunks: rows.length, ms: Math.round(performance.now() - jobStarted) }, 'document ready');
     return 'ready';
   } catch (err) {
     if (err instanceof Superseded) {

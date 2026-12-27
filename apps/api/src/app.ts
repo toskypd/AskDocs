@@ -1,7 +1,9 @@
+import { timingSafeEqual } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { AiClients } from '@docchat/ai';
 import { type DocumentJobData, emailSignInEnabled, type ServerEnv } from '@docchat/contracts';
+import type { AppMetrics } from '@docchat/core';
 import type { Db } from '@docchat/db';
 import type { SearchIndex } from '@docchat/search';
 import type { FileStorage } from '@docchat/storage';
@@ -30,6 +32,7 @@ export interface AppDeps {
   queue: Queue<DocumentJobData>;
   redis: Redis;
   ai: AiClients;
+  metrics: AppMetrics;
   /** Named readiness checks for /readyz. */
   readiness: Record<string, () => Promise<boolean>>;
   /** Removes everything a deleted project owned. Must be safe to run twice. */
@@ -40,7 +43,18 @@ export function createApp(deps: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback, linklocal, uniquelocal');
-  app.use(requestContext(deps.logger));
+  app.use(requestContext(deps.logger, deps.metrics));
+
+  // Prometheus metrics, only when METRICS_TOKEN is set, and only with that token.
+  app.get('/metrics', (req, res) => {
+    const token = deps.env.METRICS_TOKEN;
+    const given = /^Bearer\s+(.+)$/i.exec(req.get('authorization') ?? '')?.[1] ?? '';
+    if (!token || given.length !== token.length || !timingSafeEqual(Buffer.from(given), Buffer.from(token))) {
+      res.status(404).end();
+      return;
+    }
+    res.type('text/plain; version=0.0.4').send(deps.metrics.registry.render());
+  });
 
   app.use(healthRoutes(deps));
 

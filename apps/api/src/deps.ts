@@ -1,5 +1,6 @@
 import { createAiClients, createDocsAiClient } from '@docchat/ai';
 import { DOCUMENT_QUEUE, type DocumentJobData, parseServerEnv, type ServerEnv } from '@docchat/contracts';
+import { createMetrics } from '@docchat/core';
 import { createDb, projectRepo } from '@docchat/db';
 import { collectionName, createSearchIndex } from '@docchat/search';
 import { createStorage, storageKeys } from '@docchat/storage';
@@ -36,6 +37,7 @@ export function createDeps(env: ServerEnv = parseServerEnv()): AppDeps & { close
     queue,
     redis,
     ai,
+    metrics: createMetrics(),
     readiness: {
       postgres: async () => (await db.$queryRaw<{ ok: number }[]>`select 1 as ok`).length === 1,
       redis: async () => (await redis.ping()) === 'PONG',

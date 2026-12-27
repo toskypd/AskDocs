@@ -66,3 +66,12 @@ Answers are turned into safe data first (paragraphs, lists, bold, `https:` links
 **Widget.** A website owner pastes one line: `<script src="https://YOUR-HOST/widget.js" data-key="pk_live_..." async></script>`. The script is about 6 KB compressed. It draws a chat button in the corner inside a Shadow DOM, a sealed-off part of the page, so the website's styles can't change the widget and the widget's styles can't change the website. It asks the API for the assistant's name, welcome message and suggested questions, then streams answers with numbered sources. The conversation is saved in the browser, so it continues when the visitor opens another page. It has Stop and Retry, thumbs up and down, Enter to send, Escape to close, and goes full screen on phones. Answers are drawn as plain text (only bold, lists, line breaks and `https:` links), so HTML or scripts inside an answer appear as text and never run. If anything goes wrong, the widget quietly does nothing, and the website keeps working.
 
 **SDK.** Developers can call the assistant from their own code: `new DocChat({ apiKey }).ask('How do refunds work?')`, or `stream()` for word-by-word output. It has no dependencies, sends the key only in a header, can be cancelled with an `AbortSignal`, throws typed errors, and retries only before an answer starts.
+
+## Phase 7: running it in production
+
+- **Containers.** Seven services on one server: PostgreSQL, Valkey, Qdrant, the Python parser, the API, the worker and the admin panel. A one-off `migrate` container updates the database schema before the API and worker start. Only the admin panel is published, and a reverse proxy such as Caddy adds HTTPS in front of it. No container runs as root.
+- **Safety at start-up.** In production the app refuses to start with fake AI, with the test login, or without Google sign-in, and it lists exactly what is missing.
+- **Stopping cleanly.** On shutdown the API finishes open requests and the worker finishes its current jobs. A job cut off anyway goes back to the queue.
+- **Seeing what happens.** Logs are JSON lines with a request id that also appears in error messages. With a metrics token set, `/metrics` reports requests, answers by outcome (including the "not found" rate), time per step, tokens per model and document jobs.
+- **Backups.** Back up PostgreSQL and the uploaded files every day. The search index can be rebuilt from them.
+- **Smoke test.** `scripts/smoke.ts` signs in, uploads a file, waits for it to be ready, asks a question and checks the source, against the real production images.
