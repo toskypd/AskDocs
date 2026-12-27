@@ -16,9 +16,11 @@ Measured on a made-up company's 10 documents and 60 test questions (40 for tunin
 
 > These numbers need real embeddings and models, which cost money, so they are produced by `pnpm eval:retrieval` and `pnpm eval:answers` with your own keys. They have not been run yet for this release, and no numbers are shown until they have.
 
-## Quick start (about 10 minutes, no paid keys)
+## Quick start (no paid keys)
 
 You need **Node.js 24.15+**, **pnpm 12**, and **Docker** with the Compose plugin. Everything runs offline with fake AI models.
+
+Measured from a fresh clone: about 3 minutes of setup plus a **one-time 10 to 20 minute build** of the parser image (it downloads its models, 4.4 GB). So the first run is closer to 20 minutes than 10; later runs start in seconds.
 
 ```bash
 git clone <this repository> docchat && cd docchat
