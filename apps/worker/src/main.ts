@@ -44,8 +44,9 @@ const settings = {
   lockDurationMs: int('WORKER_LOCK_DURATION_MS', DEFAULT_WORKER_SETTINGS.lockDurationMs),
   stalledIntervalMs: int('WORKER_STALLED_INTERVAL_MS', DEFAULT_WORKER_SETTINGS.stalledIntervalMs),
 };
+const metrics = createMetrics();
 const running = startDocumentWorker(
-  { db, storage: createStorage(env), docsAi, ai, search, logger },
+  { db, storage: createStorage(env), docsAi, ai, search, logger, metrics },
   connection,
   settings,
 );
@@ -56,6 +57,19 @@ const healthPort = Number(process.env.WORKER_HEALTH_PORT);
 const health =
   Number.isInteger(healthPort) && healthPort > 0
     ? createServer((req, res) => {
+        if (req.url === '/metrics') {
+          // Same rule as the API: only with METRICS_TOKEN, compared in constant time.
+          const token = env.METRICS_TOKEN ?? '';
+          const given = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')?.[1] ?? '';
+          const allowed =
+            token !== '' &&
+            given.length === token.length &&
+            timingSafeEqual(Buffer.from(given), Buffer.from(token));
+          if (!allowed) return void res.writeHead(404).end();
+          return void res
+            .writeHead(200, { 'content-type': 'text/plain; version=0.0.4' })
+            .end(metrics.registry.render());
+        }
         const ok = req.url === '/healthz' && running.worker.isRunning();
         res.writeHead(ok ? 200 : 503, { 'content-type': 'application/json' }).end(JSON.stringify({ ok }));
       }).listen(healthPort)

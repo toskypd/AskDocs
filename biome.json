@@ -17,7 +17,8 @@
       "!packages/testkit/fixtures",
       "!evals/corpus",
       "!evals/results",
-      "!examples/sample-site"
+      "!examples/sample-site",
+      "!**/next-env.d.ts"
     ]
   },
   "formatter": {

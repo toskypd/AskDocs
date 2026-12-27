@@ -1,4 +1,7 @@
+import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+
+if (existsSync('.env')) process.loadEnvFile('.env');
 
 // Needs the docker-compose services (postgres, valkey, qdrant, docs-ai) running and migrated.
 // Starts the API, worker and admin panel itself, using .env plus the test-only login.
