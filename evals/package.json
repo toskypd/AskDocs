@@ -1,0 +1,23 @@
+{
+  "name": "@docchat/evals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@docchat/ai": "workspace:*",
+    "@docchat/api": "workspace:*",
+    "@docchat/contracts": "workspace:*",
+    "@docchat/core": "workspace:*",
+    "@docchat/db": "workspace:*",
+    "@docchat/search": "workspace:*",
+    "@docchat/storage": "workspace:*",
+    "@docchat/worker": "workspace:*",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
+    "ai": "^7.1.21",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  }
+}
