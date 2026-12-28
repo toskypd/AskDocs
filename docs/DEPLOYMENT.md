@@ -7,7 +7,7 @@ This guide runs the whole product on a single Linux server with Docker Compose. 
 - A Linux server with **4 CPU cores, 8 GB RAM and 40 GB disk** or more. The document parser alone can use up to 3 GB while reading a large PDF.
 - Docker with the Compose plugin.
 - A domain name pointing at the server, for HTTPS.
-- A Google OAuth client (sign-in), an OpenAI API key (embeddings) and an OpenRouter API key (answers). Production refuses to start without them; fake AI and email sign-in are for local use only.
+- A Google OAuth client (sign-in) and an OpenRouter API key (answers, rewriting and embeddings). Production refuses to start without them; fake AI and email sign-in are for local use only.
 
 ## 1. Configure
 

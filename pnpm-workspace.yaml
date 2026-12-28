@@ -27,3 +27,7 @@ minimumReleaseAgeExclude:
 # next/image, so it is removed and image optimisation is off (next.config.ts).
 overrides:
   sharp: "-"
+
+permissions:
+  ai:
+    skills: false

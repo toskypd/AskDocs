@@ -16,7 +16,7 @@ export const CHAT_LIMITS = {
 } as const satisfies Record<string, RateLimitRule>;
 
 /**
- * Fixed-window counters in Redis, per key and per IP. Website checks can be faked by scripts, so these
+ * Fixed-window counters in Redis, per key and (for publishable keys) per IP. Website checks can be faked by scripts, so these
  * are the real abuse limit. If Redis is down the request is allowed and the failure is logged:
  * the monthly quota (in PostgreSQL) still caps cost, and an outage should not take chat down.
  */
@@ -28,10 +28,10 @@ export function chatRateLimit(
   return async (req, res, next) => {
     const key = keyOf(res.locals);
     const ip = req.ip ?? 'unknown';
-    const checks: [RateLimitRule, string][] = [
-      [rules.perKey, key.keyId],
-      [rules.perIp, `${key.project.id}:${ip}`],
-    ];
+    // The per-IP limit is for widget visitors. A backend using a secret key sends all of its users'
+    // questions from one IP, so it is limited per key only (plus the monthly quota).
+    const checks: [RateLimitRule, string][] = [[rules.perKey, key.keyId]];
+    if (key.kind === 'publishable') checks.push([rules.perIp, `${key.project.id}:${ip}`]);
     try {
       for (const [rule, id] of checks) {
         const window = Math.floor(Date.now() / 1000 / rule.windowSeconds);
