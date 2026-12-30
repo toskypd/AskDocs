@@ -1,6 +1,6 @@
-import { AppError } from '@docchat/contracts';
-import { hashApiKey, parseApiKey } from '@docchat/core';
-import { apiKeyRepo, type Project } from '@docchat/db';
+import { AppError } from '@askdocs/contracts';
+import { hashApiKey, parseApiKey } from '@askdocs/core';
+import { apiKeyRepo, type Project } from '@askdocs/db';
 import type { RequestHandler } from 'express';
 import type { AppDeps } from '../app.ts';
 

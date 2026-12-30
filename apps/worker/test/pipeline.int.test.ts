@@ -1,10 +1,10 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { embedTexts } from '@docchat/ai';
-import { documentJobId } from '@docchat/contracts';
-import { chunkId } from '@docchat/core';
-import { documentRepo } from '@docchat/db';
-import { storageKeys } from '@docchat/storage';
+import { embedTexts } from '@askdocs/ai';
+import { documentJobId } from '@askdocs/contracts';
+import { chunkId } from '@askdocs/core';
+import { documentRepo } from '@askdocs/db';
+import { storageKeys } from '@askdocs/storage';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { processDocument } from '../src/pipeline.ts';
 import { startStack } from './stack.ts';
@@ -201,6 +201,29 @@ describe('document processing', () => {
     expect(second.json).toMatchObject({ duplicate: true, document: { id: first.json.document.id } });
   });
 
+  it('re-uploading an identical file processes it again when the search index in use has none of it', async () => {
+    // Switching AI_PROVIDER or EMBEDDING_MODEL uses a new search collection; the old document has no points there.
+    const projectId = await stack.createProject();
+    const first = await stack.upload(projectId, 'switch.md', handbook(30));
+    const docId = first.json.document.id;
+    await stack.waitFor(projectId, docId, ['ready']);
+    await stack.deps.search.deleteDocument(projectId, docId);
+    expect(await stack.searchTexts(projectId, 'ERR-4012')).toEqual([]);
+
+    const again = await stack.upload(projectId, 'switch.md', handbook(30));
+    expect(again.status).toBe(202);
+    expect(again.json).toMatchObject({ reprocessed: true, document: { id: docId, status: 'queued' } });
+    const doc = await stack.waitFor(projectId, docId, ['ready']);
+    expect(doc).toMatchObject({ activeVersion: 1, latestVersion: 1, chunkCount: 2 });
+    expect(await stack.deps.search.countPoints(projectId, docId)).toBe(2);
+    expect((await stack.searchTexts(projectId, 'ERR-4012'))[0]).toContain('ERR-4012');
+
+    // Once indexed, the same file is a plain duplicate again.
+    const third = await stack.upload(projectId, 'switch.md', handbook(30));
+    expect(third.status).toBe(200);
+    expect(third.json).toMatchObject({ duplicate: true, document: { id: docId } });
+  });
+
   it('deletes a document: vectors, chunks, file and row, and deleting again is a 404', async () => {
     const projectId = await stack.createProject();
     const up = await stack.upload(projectId, 'gone.md', handbook(30));
@@ -219,7 +242,7 @@ describe('document processing', () => {
   it("hides another owner's documents", async () => {
     const projectId = await stack.createProject();
     const up = await stack.upload(projectId, 'mine.md', 'Mine.');
-    const { TestClient } = await import('@docchat/testkit');
+    const { TestClient } = await import('@askdocs/testkit');
     const other = new TestClient(stack.baseUrl, stack.env.APP_URL);
     await other.signUp(`other-${Date.now()}@example.com`);
     expect((await other.request('GET', `/v1/projects/${projectId}/documents`)).status).toBe(404);

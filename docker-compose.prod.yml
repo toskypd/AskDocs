@@ -1,15 +1,15 @@
 # Single-server production stack. See docs/DEPLOYMENT.md.
 #   docker compose -f docker-compose.prod.yml --env-file .env up -d --build
 # Only the admin panel is published, on 127.0.0.1:3000; put a TLS reverse proxy (for example Caddy) in front.
-name: docchat-prod
+name: askdocs-prod
 
 x-server: &server
   build: { context: ., dockerfile: docker/Dockerfile, target: server }
-  image: docchat-server:prod
+  image: askdocs-server:prod
   env_file: ${ENV_FILE:-.env}
   environment: &server-env
     NODE_ENV: production
-    DATABASE_URL: postgresql://docchat:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/docchat
+    DATABASE_URL: postgresql://askdocs:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/askdocs
     REDIS_URL: redis://valkey:6379
     QDRANT_URL: http://qdrant:6333
     DOCS_AI_URL: http://docs-ai:8000
@@ -27,12 +27,12 @@ services:
   postgres:
     image: postgres:17.12-alpine
     environment:
-      POSTGRES_USER: docchat
+      POSTGRES_USER: askdocs
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      POSTGRES_DB: docchat
+      POSTGRES_DB: askdocs
     volumes: [postgres-data:/var/lib/postgresql/data, ./backups:/backups]
     restart: unless-stopped
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U docchat"], interval: 5s, timeout: 3s, retries: 30 }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U askdocs"], interval: 5s, timeout: 3s, retries: 30 }
 
   valkey:
     image: valkey/valkey:8.1.13-alpine
@@ -55,7 +55,7 @@ services:
 
   docs-ai:
     build: ./services/docs-ai
-    image: docchat-docs-ai:prod
+    image: askdocs-docs-ai:prod
     environment:
       DOCS_AI_TOKEN: ${DOCS_AI_TOKEN:?set DOCS_AI_TOKEN}
       RERANK_MODEL: ${RERANK_MODEL:-Xenova/ms-marco-MiniLM-L-6-v2}
@@ -122,10 +122,10 @@ services:
 
   web:
     build: { context: ., dockerfile: docker/Dockerfile, target: web }
-    image: docchat-web:prod
+    image: askdocs-web:prod
     environment:
       API_URL: http://api:4000
-      PRODUCT_NAME: ${PRODUCT_NAME:-DocChat}
+      PRODUCT_NAME: ${PRODUCT_NAME:-AskDocs}
     ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
     restart: unless-stopped
     depends_on:

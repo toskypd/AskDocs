@@ -4,8 +4,8 @@ import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainer
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startStack } from './stack.ts';
 
-// The real Python service. Build it first: `docker build -t docchat-docs-ai:dev services/docs-ai`.
-const IMAGE = process.env.DOCS_AI_IMAGE ?? 'docchat-docs-ai:dev';
+// The real Python service. Build it first: `docker build -t askdocs-docs-ai:dev services/docs-ai`.
+const IMAGE = process.env.DOCS_AI_IMAGE ?? 'askdocs-docs-ai:dev';
 const TOKEN = 'test-docs-ai-token-0123456789abcdef';
 const FIXTURES = resolve(import.meta.dirname, '../../../packages/testkit/fixtures');
 

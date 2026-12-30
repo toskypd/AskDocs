@@ -1,8 +1,8 @@
 {
-  "name": "@docchat/example-node-sdk",
+  "name": "@askdocs/example-node-sdk",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@docchat/sdk": "workspace:*"
+    "@askdocs/sdk": "workspace:*"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "name": "@docchat/testkit",
+  "name": "@askdocs/testkit",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@docchat/contracts": "workspace:*",
+    "@askdocs/contracts": "workspace:*",
     "@testcontainers/postgresql": "^12.2.4",
     "@testcontainers/qdrant": "^12.2.4",
     "testcontainers": "^12.2.4"

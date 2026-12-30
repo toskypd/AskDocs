@@ -1,6 +1,6 @@
 # Production images for the API, the worker and the admin panel.
-#   docker build -f docker/Dockerfile --target server -t docchat-server .   (API and worker)
-#   docker build -f docker/Dockerfile --target web    -t docchat-web .
+#   docker build -f docker/Dockerfile --target server -t askdocs-server .   (API and worker)
+#   docker build -f docker/Dockerfile --target web    -t askdocs-web .
 # docs-ai has its own Dockerfile in services/docs-ai.
 
 FROM node:24.24.0-slim AS base
@@ -28,19 +28,19 @@ COPY packages/storage/package.json packages/storage/
 COPY packages/testkit/package.json packages/testkit/
 COPY evals/package.json evals/
 COPY examples/node-sdk/package.json examples/node-sdk/
-RUN pnpm install --frozen-lockfile && pnpm --filter @docchat/db generate
+RUN pnpm install --frozen-lockfile && pnpm --filter @askdocs/db generate
 
 FROM deps AS build
 COPY . .
-RUN pnpm --filter @docchat/db generate \
- && pnpm --filter @docchat/widget build \
- && pnpm --filter @docchat/web build
+RUN pnpm --filter @askdocs/db generate \
+ && pnpm --filter @askdocs/widget build \
+ && pnpm --filter @askdocs/web build
 
 # API and worker: TypeScript runs directly on Node 24, so the image is the pruned source tree.
 FROM base AS server-deps
 COPY --from=deps /app /app
-RUN pnpm install --frozen-lockfile --prod --filter @docchat/api... --filter @docchat/worker... \
- && pnpm --filter @docchat/db generate
+RUN pnpm install --frozen-lockfile --prod --filter @askdocs/api... --filter @askdocs/worker... \
+ && pnpm --filter @askdocs/db generate
 
 FROM base AS server
 ENV NODE_ENV=production

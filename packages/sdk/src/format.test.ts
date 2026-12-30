@@ -19,7 +19,7 @@ describe('formatAnswer', () => {
         content: [
           { type: 'bold', text: 'Plans' },
           { type: 'br' },
-          { type: 'text', text: 'Starter ' },
+          { type: 'text', text: 'Starter' },
           { type: 'cite', number: 1 },
         ],
       },
@@ -30,6 +30,29 @@ describe('formatAnswer', () => {
       { type: 'link', text: 'docs', href: 'https://example.com/a' },
       { type: 'text', text: ' and ' },
       { type: 'link', text: 'https://x.example/b', href: 'https://x.example/b' },
+      { type: 'text', text: '.' },
+    ]);
+  });
+
+  it('attaches citations to the word before them, with no space before punctuation', () => {
+    expect(inline('Founded by Marta Ollenquist [1].')).toEqual([
+      { type: 'text', text: 'Founded by Marta Ollenquist' },
+      { type: 'cite', number: 1 },
+      { type: 'text', text: '.' },
+    ]);
+    expect(inline('In 2019 [1] [2] , by two founders [3]')).toEqual([
+      { type: 'text', text: 'In 2019' },
+      { type: 'cite', number: 1 },
+      { type: 'cite', number: 2 },
+      { type: 'text', text: ', by two founders' },
+      { type: 'cite', number: 3 },
+    ]);
+    // The space before the next word stays.
+    expect(inline('Pune [1] and Oslo [2].')).toEqual([
+      { type: 'text', text: 'Pune' },
+      { type: 'cite', number: 1 },
+      { type: 'text', text: ' and Oslo' },
+      { type: 'cite', number: 2 },
       { type: 'text', text: '.' },
     ]);
   });

@@ -1,8 +1,8 @@
 import { generateText, Output, streamText } from 'ai';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { embedTexts } from '../embed.ts';
-import { createAiClients, openRouterEmbeddingId } from '../index.ts';
+import { createAiClients, FAKE_AI_WARNING, openRouterEmbeddingId, warnIfFakeAi } from '../index.ts';
 import { fakeEmbed } from './embedding.ts';
 import { createFakeChatModel, createFakeRewriteModel, fakeAnswer } from './llm.ts';
 import { fakeRerankScore } from './rerank.ts';
@@ -48,6 +48,30 @@ describe('fake chat model', () => {
       prompt: '<source number="1" document="a.pdf">Refunds take 30 days. Contact billing.</source>',
     });
     expect(await result.text).toBe('Refunds take 30 days. Contact billing. [1]');
+  });
+
+  it('answers from the content only, never the source name or section path', () => {
+    const prompt = [
+      '<source number="1" document="site.md">',
+      '[1]',
+      'Source: site.md',
+      'Section: Company website > About us',
+      'Content: The company was founded in 2019. It has two founders.',
+      '</source>',
+    ].join('\n');
+    const answer = fakeAnswer(prompt);
+    expect(answer).toBe('The company was founded in 2019. It has two founders. [1]');
+    expect(answer).not.toMatch(/About us|Source:|Section:|site\.md/);
+  });
+
+  it('warns loudly whenever the fake models are in use', () => {
+    const logger = { warn: vi.fn() };
+    warnIfFakeAi({ provider: 'fake' }, logger);
+    expect(logger.warn).toHaveBeenCalledWith(FAKE_AI_WARNING);
+    expect(FAKE_AI_WARNING).toMatch(/not written by an LLM.*AI_PROVIDER=live/);
+    logger.warn.mockClear();
+    warnIfFakeAi({ provider: 'live' }, logger);
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 
   it('returns NO_ANSWER without sources', () => {

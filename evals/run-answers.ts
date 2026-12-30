@@ -4,9 +4,9 @@
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { answerQuestion, reserveQuestion } from '@docchat/api/service';
-import type { StreamEvent } from '@docchat/contracts';
-import { passageText } from '@docchat/core';
+import { answerQuestion, reserveQuestion } from '@askdocs/api/service';
+import type { StreamEvent } from '@askdocs/contracts';
+import { passageText } from '@askdocs/core';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { generateText, Output } from 'ai';
 import { z } from 'zod';

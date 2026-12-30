@@ -1,7 +1,7 @@
 {
-  "name": "@docchat/sdk",
+  "name": "@askdocs/sdk",
   "version": "0.1.0",
-  "description": "TypeScript client for a DocChat assistant. No runtime dependencies.",
+  "description": "TypeScript client for a AskDocs assistant. No runtime dependencies.",
   "license": "MIT",
   "private": true,
   "type": "module",

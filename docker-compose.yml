@@ -1,9 +1,11 @@
 # Local development services. Every image is pinned; ports bind to localhost only.
-name: docchat
+name: askdocs
 
 services:
   postgres:
     image: postgres:17.12-alpine
+    # The database login and the volume names below keep the project's former name (DocChat), so local databases
+    # created before the rename keep working. They are local development values only.
     environment:
       POSTGRES_USER: docchat
       POSTGRES_PASSWORD: docchat
@@ -41,7 +43,7 @@ services:
   docs-ai:
     # Parsing and reranking. The first build downloads models (about 10 minutes, 4 GB image).
     build: ./services/docs-ai
-    image: docchat-docs-ai:dev
+    image: askdocs-docs-ai:dev
     environment:
       DOCS_AI_TOKEN: ${DOCS_AI_TOKEN:?set DOCS_AI_TOKEN in .env}
       RERANK_MODEL: ${RERANK_MODEL:-Xenova/ms-marco-MiniLM-L-6-v2}
@@ -61,6 +63,6 @@ services:
       retries: 30
 
 volumes:
-  postgres-data:
-  valkey-data:
-  qdrant-data:
+  postgres-data: { name: docchat_postgres-data }
+  valkey-data: { name: docchat_valkey-data }
+  qdrant-data: { name: docchat_qdrant-data }

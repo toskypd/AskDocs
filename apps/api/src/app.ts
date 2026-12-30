@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { AiClients } from '@docchat/ai';
-import { type DocumentJobData, emailSignInEnabled, type ServerEnv } from '@docchat/contracts';
-import { type AppMetrics, tokenMatches } from '@docchat/core';
-import type { Db } from '@docchat/db';
-import type { SearchIndex } from '@docchat/search';
-import type { FileStorage } from '@docchat/storage';
+import type { AiClients } from '@askdocs/ai';
+import { type DocumentJobData, emailSignInEnabled, type ServerEnv } from '@askdocs/contracts';
+import { type AppMetrics, tokenMatches } from '@askdocs/core';
+import type { Db } from '@askdocs/db';
+import type { SearchIndex } from '@askdocs/search';
+import type { FileStorage } from '@askdocs/storage';
 import { toNodeHandler } from 'better-auth/node';
 import type { Queue } from 'bullmq';
 import express, { type Express } from 'express';
@@ -63,7 +63,7 @@ export function createApp(deps: AppDeps): Express {
   );
   app.get('/widget.js', (_req, res) => {
     if (!existsSync(widgetFile)) {
-      res.status(404).type('text/plain').send('Widget not built. Run: pnpm --filter @docchat/widget build');
+      res.status(404).type('text/plain').send('Widget not built. Run: pnpm --filter @askdocs/widget build');
       return;
     }
     res.setHeader('cache-control', 'public, max-age=300');
@@ -92,7 +92,7 @@ export function createApp(deps: AppDeps): Express {
     app.use('/v1/test-login', testLoginRoutes(deps));
   }
 
-  const owner = requireOwner(deps.auth);
+  const owner = requireOwner(deps.auth, deps.env.ALLOWED_EMAILS);
   app.use('/v1/projects/:id/documents', owner, documentRoutes(deps));
   app.use('/v1/projects/:id', owner, ownerChatRoutes(deps));
   app.use('/v1/projects', owner, projectRoutes(deps));

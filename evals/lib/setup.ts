@@ -3,13 +3,13 @@ import { createHash } from 'node:crypto';
 import { copyFile, mkdtemp, readdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { createAiClients, createDocsAiClient } from '@docchat/ai';
-import { parseServerEnv } from '@docchat/contracts';
-import { detectFileType, uuidV7 } from '@docchat/core';
-import { createDb, documentRepo } from '@docchat/db';
-import { collectionName, createSearchIndex } from '@docchat/search';
-import { createStorage, storageKeys } from '@docchat/storage';
-import { processDocument } from '@docchat/worker';
+import { createAiClients, createDocsAiClient } from '@askdocs/ai';
+import { parseServerEnv } from '@askdocs/contracts';
+import { detectFileType, uuidV7 } from '@askdocs/core';
+import { createDb, documentRepo } from '@askdocs/db';
+import { collectionName, createSearchIndex } from '@askdocs/search';
+import { createStorage, storageKeys } from '@askdocs/storage';
+import { processDocument } from '@askdocs/worker';
 import { pino } from 'pino';
 
 export const ROOT = resolve(import.meta.dirname, '..');
@@ -51,7 +51,7 @@ export async function setup() {
   const docsAi = createDocsAiClient(env.DOCS_AI_URL, env.DOCS_AI_TOKEN, env.RERANK_MODEL);
 
   // A fixed owner and project for evals, so re-runs reuse the ingested corpus.
-  const email = 'evals@docchat.invalid';
+  const email = 'evals@askdocs.invalid';
   const owner =
     (await db.user.findUnique({ where: { email } })) ??
     (await db.user.create({ data: { id: uuidV7(), email, name: 'Evals', emailVerified: true } }));

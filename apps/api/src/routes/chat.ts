@@ -5,8 +5,8 @@ import {
   feedbackSchema,
   type Source,
   type StreamEvent,
-} from '@docchat/contracts';
-import { chatRepo, type Project, usageRepo } from '@docchat/db';
+} from '@askdocs/contracts';
+import { chatRepo, type Project, usageRepo } from '@askdocs/db';
 import { type Request, type Response, Router } from 'express';
 import type { AppDeps } from '../app.ts';
 import { answerQuestion, type ChatDeps, reserveQuestion } from '../chat/service.ts';

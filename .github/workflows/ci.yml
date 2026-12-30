@@ -70,7 +70,7 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Build the docs-ai image
-        run: docker build -t docchat-docs-ai:dev services/docs-ai
+        run: docker build -t askdocs-docs-ai:dev services/docs-ai
       - name: Integration tests (Testcontainers)
         run: pnpm test:integration
 

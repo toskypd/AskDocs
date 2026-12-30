@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DocChat, DocChatError } from './index.ts';
+import { AskDocs, AskDocsError } from './index.ts';
 
 function sseResponse(chunks: string[]) {
   const enc = new TextEncoder();
@@ -20,10 +20,10 @@ const STREAM = [
   'event: sources\ndata: {"sources":[{"number":1,"document":"Refunds.pdf","page":3,"snippet":"..."}]}\n\nevent: done\ndata: {"answerable":true}\n\n',
 ];
 
-describe('DocChat', () => {
+describe('AskDocs', () => {
   it('sends the key in the header, never in the URL, and assembles the answer', async () => {
     const calls: { url: string; init: RequestInit }[] = [];
-    const client = new DocChat({
+    const client = new AskDocs({
       apiKey: 'sk_live_test',
       baseUrl: 'https://api.example.com/',
       fetch: async (url, init) => {
@@ -47,7 +47,7 @@ describe('DocChat', () => {
   it('retries 5xx before the response starts, reusing the same request id', async () => {
     const ids: string[] = [];
     let n = 0;
-    const client = new DocChat({
+    const client = new AskDocs({
       apiKey: 'k',
       fetch: async (_url, init) => {
         ids.push((init!.headers as Record<string, string>)['x-request-id'] as string);
@@ -60,7 +60,7 @@ describe('DocChat', () => {
   });
 
   it('throws typed errors with the API code', async () => {
-    const client = new DocChat({
+    const client = new AskDocs({
       apiKey: 'k',
       maxRetries: 0,
       fetch: async () =>
@@ -70,13 +70,13 @@ describe('DocChat', () => {
         ),
     });
     const err = await client.ask('q').catch((e) => e);
-    expect(err).toBeInstanceOf(DocChatError);
+    expect(err).toBeInstanceOf(AskDocsError);
     expect(err).toMatchObject({ code: 'QUOTA_EXCEEDED', status: 429, message: 'Monthly limit reached.' });
   });
 
-  it('turns a stream error event into a DocChatError and does not retry mid-stream', async () => {
+  it('turns a stream error event into a AskDocsError and does not retry mid-stream', async () => {
     let n = 0;
-    const client = new DocChat({
+    const client = new AskDocs({
       apiKey: 'k',
       fetch: async () => {
         n++;
@@ -92,7 +92,7 @@ describe('DocChat', () => {
   it('supports AbortSignal', async () => {
     const ac = new AbortController();
     ac.abort();
-    const client = new DocChat({
+    const client = new AskDocs({
       apiKey: 'k',
       fetch: (url, init) => fetch(String(url).replace(/.*/, 'http://127.0.0.1:1'), init),
     });

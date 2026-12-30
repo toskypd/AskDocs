@@ -1,5 +1,5 @@
 {
-  "name": "docchat",
+  "name": "askdocs",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -17,13 +17,13 @@
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
     "test:python": "cd services/docs-ai && uv run ruff check . && uv run pytest -q",
-    "docs-ai:build": "docker build -t docchat-docs-ai:dev services/docs-ai",
+    "docs-ai:build": "docker build -t askdocs-docs-ai:dev services/docs-ai",
     "eval:retrieval": "node --env-file-if-exists=.env evals/run-retrieval.ts",
     "eval:answers": "node --env-file-if-exists=.env evals/run-answers.ts",
-    "db:migrate": "pnpm --filter @docchat/db migrate",
-    "db:seed": "pnpm --filter @docchat/api seed",
+    "db:migrate": "pnpm --filter @askdocs/db migrate",
+    "db:seed": "pnpm --filter @askdocs/api seed",
     "licenses:check": "node scripts/check-licenses.ts && node scripts/check-licenses.ts --dev",
-    "postinstall": "pnpm --filter @docchat/db generate"
+    "postinstall": "pnpm --filter @askdocs/db generate"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

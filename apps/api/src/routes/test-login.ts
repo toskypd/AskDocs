@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { AppError } from '@docchat/contracts';
+import { AppError } from '@askdocs/contracts';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { AppDeps } from '../app.ts';

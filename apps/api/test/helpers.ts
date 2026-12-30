@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import { startInfra, TestClient } from '@docchat/testkit';
+import { startInfra, TestClient } from '@askdocs/testkit';
 import { createApp } from '../src/app.ts';
 import { createDeps } from '../src/deps.ts';
 

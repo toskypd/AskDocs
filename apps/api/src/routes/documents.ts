@@ -1,8 +1,8 @@
 import { rm } from 'node:fs/promises';
-import { AppError, DOCUMENT_JOB_OPTIONS, type DocumentJobData, documentJobId } from '@docchat/contracts';
-import { cleanFilename, detectFileType, uuidV7 } from '@docchat/core';
-import { type Document, documentRepo, Prisma } from '@docchat/db';
-import { storageKeys, uploadTempDir } from '@docchat/storage';
+import { AppError, DOCUMENT_JOB_OPTIONS, type DocumentJobData, documentJobId } from '@askdocs/contracts';
+import { cleanFilename, detectFileType, uuidV7 } from '@askdocs/core';
+import { type Document, documentRepo, Prisma } from '@askdocs/db';
+import { storageKeys, uploadTempDir } from '@askdocs/storage';
 import { Router } from 'express';
 import type { AppDeps } from '../app.ts';
 import { receiveFile } from '../upload.ts';
@@ -61,6 +61,21 @@ export function documentRoutes(deps: AppDeps): Router {
 
       const duplicate = await docs.findBySha(p.id, file.sha256);
       if (duplicate) {
+        // Ready but absent from the search collection in use (AI_PROVIDER or EMBEDDING_MODEL changed since it was
+        // processed): the same file is processed again, so re-uploading is all it takes. Otherwise it is a duplicate.
+        const version = duplicate.latestVersion;
+        if (
+          duplicate.status === 'ready' &&
+          (await deps.search.countPoints(p.id, duplicate.id)) === 0 &&
+          (await docs.requeueReady(p.id, duplicate.id, version))
+        ) {
+          await enqueueDocument(deps, { projectId: p.id, documentId: duplicate.id, version }).catch((err) =>
+            deps.logger.error({ err, documentId: duplicate.id }, 'enqueue failed; sweeper will retry'),
+          );
+          const updated = await docs.getForProject(p.id, duplicate.id);
+          res.status(202).json({ document: documentView(updated as Document), reprocessed: true });
+          return;
+        }
         res.status(200).json({ document: documentView(duplicate), duplicate: true });
         return;
       }

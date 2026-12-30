@@ -3,8 +3,8 @@
 // not-in-docs questions. Usage: node --env-file=.env evals/run-retrieval.ts [--split tune|holdout|all]
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { retrieve } from '@docchat/api/retrieve';
-import { buildRewritePrompt, CHAT_SETTINGS } from '@docchat/core';
+import { retrieve } from '@askdocs/api/retrieve';
+import { buildRewritePrompt, CHAT_SETTINGS } from '@askdocs/core';
 import { generateText, Output } from 'ai';
 import { z } from 'zod';
 import { argValue, loadQuestions, ROOT, setup } from './lib/setup.ts';

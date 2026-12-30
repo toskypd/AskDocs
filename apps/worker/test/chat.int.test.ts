@@ -1,6 +1,6 @@
-import { createFakeChatModel } from '@docchat/ai';
-import { usageRepo } from '@docchat/db';
-import { answerText, readSse } from '@docchat/testkit';
+import { createFakeChatModel } from '@askdocs/ai';
+import { usageRepo } from '@askdocs/db';
+import { answerText, readSse } from '@askdocs/testkit';
 import { MockLanguageModelV4 } from 'ai/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startStack } from './stack.ts';
@@ -100,7 +100,7 @@ describe('chat API', () => {
   });
 
   it('test 1: project A never sees project B, in dense, keyword and hybrid search', async () => {
-    const { embedTexts } = await import('@docchat/ai');
+    const { embedTexts } = await import('@askdocs/ai');
     const bChunks = new Set(
       (await stack.deps.db.chunk.findMany({ where: { projectId: projectB } })).map((c) => c.id),
     );
@@ -261,21 +261,45 @@ describe('chat API', () => {
   it('a released request retried later still respects the monthly limit', async () => {
     const p = await stack.createProject('Quota retry');
     const usage = usageRepo(stack.deps.db);
-    expect(await usage.reserve(p, `${p}:first`, 1)).toEqual({ ok: true, repeat: false });
+    expect(await usage.reserve(p, `${p}:first`, 1)).toEqual({ ok: true });
     await usage.release(`${p}:first`);
-    expect(await usage.reserve(p, `${p}:second`, 1)).toEqual({ ok: true, repeat: false });
+    expect(await usage.reserve(p, `${p}:second`, 1)).toEqual({ ok: true });
     // The first request is retried while the only slot is taken: refused, not over the limit.
-    expect(await usage.reserve(p, `${p}:first`, 1)).toEqual({ ok: false });
+    expect(await usage.reserve(p, `${p}:first`, 1)).toEqual({ ok: false, reason: 'limit' });
     await usage.release(`${p}:second`);
-    expect(await usage.reserve(p, `${p}:first`, 1)).toEqual({ ok: true, repeat: false });
+    expect(await usage.reserve(p, `${p}:first`, 1)).toEqual({ ok: true });
   });
 
-  it('a retry with the same request id is not charged twice', async () => {
+  it('a request id that is in progress or already answered cannot be used again', async () => {
+    const p = await stack.createProject('Quota duplicate');
+    const usage = usageRepo(stack.deps.db);
+    expect(await usage.reserve(p, `${p}:dup`, 100)).toEqual({ ok: true });
+    expect(await usage.reserve(p, `${p}:dup`, 100)).toEqual({ ok: false, reason: 'duplicate' });
+    await usage.charge(`${p}:dup`);
+    expect(await usage.reserve(p, `${p}:dup`, 100)).toEqual({ ok: false, reason: 'duplicate' });
+  });
+
+  it('reusing an answered request id is refused, so it cannot buy free answers', async () => {
     const headers = { 'x-request-id': 'idempotent-retry-01' };
-    await askJson(skA, 'How long do Pro plan refunds take?', {}, headers);
-    await askJson(skA, 'How long do Pro plan refunds take?', {}, headers);
+    const first = await askJson(skA, 'Duplicate check: how long do Pro plan refunds take?', {}, headers);
+    expect(first.status).toBe(200);
+    for (let i = 0; i < 3; i++) {
+      const again = await askJson(skA, 'Duplicate check: how long do Pro plan refunds take?', {}, headers);
+      expect(again.status).toBe(409);
+      expect(again.json.error.code).toBe('DUPLICATE_REQUEST');
+    }
     expect(
       await stack.deps.db.usageRecord.count({ where: { requestId: `${projectA}:idempotent-retry-01` } }),
+    ).toBe(1);
+    // Only the first request reached the model: one assistant answer saved for that question.
+    expect(
+      await stack.deps.db.message.count({
+        where: {
+          role: 'user',
+          content: 'Duplicate check: how long do Pro plan refunds take?',
+          conversation: { projectId: projectA },
+        },
+      }),
     ).toBe(1);
   });
 
@@ -368,10 +392,10 @@ describe('chat API', () => {
     });
     expect(res.status).toBe(200);
     const text = await res.text();
-    expect(text).toMatch(/docchat_chat_answers_total\{outcome="answered"\} \d+/);
-    expect(text).toMatch(/docchat_chat_answers_total\{outcome="not_found"\} \d+/);
-    expect(text).toMatch(/docchat_chat_step_ms_count\{step="rerank"\} \d+/);
-    expect(text).toContain('docchat_http_requests_total{method="POST",route="/v1/chat",status="2xx"}');
+    expect(text).toMatch(/askdocs_chat_answers_total\{outcome="answered"\} \d+/);
+    expect(text).toMatch(/askdocs_chat_answers_total\{outcome="not_found"\} \d+/);
+    expect(text).toMatch(/askdocs_chat_step_ms_count\{step="rerank"\} \d+/);
+    expect(text).toContain('askdocs_http_requests_total{method="POST",route="/v1/chat",status="2xx"}');
   });
 
   it('rejects questions over 2,000 characters', async () => {

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: process.env.PRODUCT_NAME ?? 'DocChat',
+  title: process.env.PRODUCT_NAME ?? 'AskDocs',
   description: 'Turn your documents into a chat assistant that answers with sources.',
 };
 

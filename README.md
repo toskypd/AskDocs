@@ -1,4 +1,4 @@
-# DocChat
+# AskDocs
 
 Upload your documents and get a chat assistant for your website that answers only from them, shows its sources, and says so when it does not know.
 
@@ -39,7 +39,7 @@ You need **Node.js 24.15+**, **pnpm 12**, and **Docker** with the Compose plugin
 Measured from a fresh clone: about 3 minutes of setup plus a **one-time 10 to 20 minute build** of the parser image (it downloads its models, 4.4 GB). So the first run is closer to 20 minutes than 10; later runs start in seconds.
 
 ```bash
-git clone <this repository> docchat && cd docchat
+git clone <this repository> askdocs && cd askdocs
 pnpm install
 cp .env.example .env
 # Fill in the two required secrets:
@@ -47,7 +47,7 @@ sed -i "s|^DOCS_AI_TOKEN=|DOCS_AI_TOKEN=$(openssl rand -hex 32)|; s|^BETTER_AUTH
 docker compose up -d --build --wait   # first run builds the parser image: ~10 minutes, 4 GB
 pnpm db:migrate
 pnpm db:seed
-pnpm --filter @docchat/widget build
+pnpm --filter @askdocs/widget build
 pnpm dev
 ```
 
@@ -72,7 +72,7 @@ REWRITE_MODEL=deepseek/deepseek-v4.1-flash
 # MIN_RERANK_SCORE=             # optional: built-in -7 for the default reranker (see docs/EVAL_RESULTS.md)
 ```
 
-One OpenRouter key is enough: embeddings (`text-embedding-3-small` by default) also go through OpenRouter. Set `OPENAI_API_KEY` as well only if you want embeddings sent to OpenAI directly; the vectors are the same either way. Pick any current models on [OpenRouter](https://openrouter.ai/models). Re-upload documents after switching, because real embeddings use a different search collection than the fakes.
+One OpenRouter key is enough: embeddings (`text-embedding-3-small` by default) also go through OpenRouter. Set `OPENAI_API_KEY` as well only if you want embeddings sent to OpenAI directly; the vectors are the same either way. Pick any current models on [OpenRouter](https://openrouter.ai/models). Re-upload documents after switching, because real embeddings use a different search collection than the fakes: uploading the same file again processes it into the new collection (no need to delete it first).
 
 **Cost per 1,000 questions:** about **$0.035** with DeepSeek V4.1 Flash, measured from the recorded tokens of the eval run (693 input and 24 output tokens per answer on average; 13% of questions were stopped as "not found" before reaching the model). With long answers over dense documents the upper bound is $0.43 (Claude Haiku 5.5 as fallback: $0.07 measured, $0.87 upper bound). Embeddings for questions add about $0.0003. Prices are OpenRouter's on 2026-12-27; details in [docs/EVAL_RESULTS.md](docs/EVAL_RESULTS.md#tokens-and-cost).
 

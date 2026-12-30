@@ -29,11 +29,15 @@ function lastUserText(options: LanguageModelV4CallOptions): string {
   return user.content.map((p) => ('text' in p && typeof p.text === 'string' ? p.text : '')).join('');
 }
 
-/** Answer text the fake gives: the start of source 1 with a citation, or NO_ANSWER without sources. */
+/**
+ * Answer text the fake gives: the start of source 1's content with a citation, or NO_ANSWER without sources.
+ * Only the `Content:` part is used, so the source name and section path never appear in an answer.
+ */
 export function fakeAnswer(prompt: string): string {
-  const first = /<source number="1"[^>]*>([\s\S]*?)<\/source>/.exec(prompt);
-  if (!first?.[1]?.trim()) return 'NO_ANSWER';
-  const text = first[1].trim().replace(/\s+/g, ' ');
+  const first = /<source number="1"[^>]*>([\s\S]*?)<\/source>/.exec(prompt)?.[1] ?? '';
+  const content = /^Content: ([\s\S]*)$/m.exec(first)?.[1] ?? first;
+  if (!content.trim()) return 'NO_ANSWER';
+  const text = content.trim().replace(/\s+/g, ' ');
   const sentences = text.match(/[^.!?]+[.!?]+/g) ?? [text];
   let answer = '';
   for (const s of sentences) {

@@ -12,7 +12,7 @@ This guide runs the whole product on a single Linux server with Docker Compose. 
 ## 1. Configure
 
 ```bash
-git clone <your fork> docchat && cd docchat
+git clone <your fork> askdocs && cd askdocs
 cp .env.example .env
 ```
 
@@ -26,6 +26,7 @@ Edit `.env`:
 | `POSTGRES_PASSWORD` | a long random value: `openssl rand -hex 24` |
 | `DOCS_AI_TOKEN`, `BETTER_AUTH_SECRET` | `openssl rand -hex 32` each |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from Google Cloud Console. Authorised redirect URI: `https://chat.example.com/api/auth/callback/google` |
+| `ALLOWED_EMAILS` | who may sign in, comma separated: emails and/or whole domains, for example `me@example.com,@mycompany.com`. Required: without it any Google account could sign up and spend your AI budget. Removing someone takes effect on their next request |
 | `AI_PROVIDER` | `live` |
 | `OPENROUTER_API_KEY` | your OpenRouter key (answers, rewriting and embeddings) |
 | `OPENAI_API_KEY` | optional; sends embeddings to OpenAI directly |
@@ -82,7 +83,7 @@ It signs in, creates a project, uploads a file, waits until it is ready, asks a 
 ## Logs and metrics
 
 - Logs are JSON on standard output: `docker compose -f docker-compose.prod.yml logs -f api worker`. Every API log line carries `requestId`; it is also returned in the `X-Request-Id` header and in every error body, so a user's error report can be matched to a log line. Keys, cookies, questions and document text are not logged at the normal level.
-- With `METRICS_TOKEN` set, `GET /metrics` on the API (`Authorization: Bearer <token>`) and on the worker's port 4091 return Prometheus text: requests by route and status, answers by outcome (answered, not found, failed, cancelled), time per step, tokens per model, document jobs and time per processing step. The "not found" rate is `docchat_chat_answers_total{outcome="not_found"}` divided by all answers.
+- With `METRICS_TOKEN` set, `GET /metrics` on the API (`Authorization: Bearer <token>`) and on the worker's port 4091 return Prometheus text: requests by route and status, answers by outcome (answered, not found, failed, cancelled), time per step, tokens per model, document jobs and time per processing step. The "not found" rate is `askdocs_chat_answers_total{outcome="not_found"}` divided by all answers.
 
 ## Backups
 
@@ -90,11 +91,11 @@ What matters, in order:
 
 1. **PostgreSQL**: users, projects, keys, documents, chunks, chats, usage. Back it up daily:
    ```bash
-   docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U docchat -Fc docchat > backups/docchat-$(date +%F).dump
+   docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U askdocs -Fc askdocs > backups/askdocs-$(date +%F).dump
    ```
 2. **Uploaded files** (the `files` volume, or your S3 bucket):
    ```bash
-   docker run --rm -v docchat-prod_files:/data -v "$PWD/backups":/backup alpine tar czf /backup/files-$(date +%F).tgz -C /data .
+   docker run --rm -v askdocs-prod_files:/data -v "$PWD/backups":/backup alpine tar czf /backup/files-$(date +%F).tgz -C /data .
    ```
 3. **Qdrant** can be rebuilt from PostgreSQL and the files by re-processing documents, so its backup is optional. Qdrant's own snapshot API is the faster way to restore large collections.
 4. **Valkey** holds only the queue and rate-limit counters. Losing it loses queued jobs, which the worker's sweeper re-queues from PostgreSQL within minutes.
@@ -102,7 +103,7 @@ What matters, in order:
 Copy backups off the server. **Test a restore** before you need one:
 
 ```bash
-docker compose -f docker-compose.prod.yml exec -T postgres pg_restore -U docchat -d docchat --clean --if-exists < backups/docchat-YYYY-MM-DD.dump
+docker compose -f docker-compose.prod.yml exec -T postgres pg_restore -U askdocs -d askdocs --clean --if-exists < backups/askdocs-YYYY-MM-DD.dump
 ```
 
 ## Upgrades
@@ -114,4 +115,4 @@ docker compose -f docker-compose.prod.yml --env-file .env up -d --build
 
 Migrations run first. The API and worker stop cleanly on `SIGTERM`: the API finishes open requests (up to 15 seconds) and the worker finishes its current jobs (up to 60 seconds); an interrupted job is picked up again automatically.
 
-Changing `EMBEDDING_MODEL` or `EMBEDDING_DIMENSIONS` uses a new Qdrant collection; re-upload or re-process documents afterwards.
+Changing `EMBEDDING_MODEL` or `EMBEDDING_DIMENSIONS` uses a new Qdrant collection; upload documents again afterwards (an identical file is processed again when it is missing from the new collection).

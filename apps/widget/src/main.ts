@@ -1,4 +1,4 @@
-import { DocChat, DocChatError, type Source } from '@docchat/sdk';
+import { AskDocs, AskDocsError, type Source } from '@askdocs/sdk';
 import { renderAnswer } from './render.ts';
 import { STYLES } from './styles.ts';
 
@@ -23,7 +23,7 @@ const MAX_SAVED_TURNS = 30;
 function storage(kind: 'local' | 'session'): Storage | null {
   try {
     const s = kind === 'local' ? window.localStorage : window.sessionStorage;
-    const probe = '__docchat__';
+    const probe = '__askdocs__';
     s.setItem(probe, '1');
     s.removeItem(probe);
     return s;
@@ -52,12 +52,12 @@ function randomId(): string {
 async function start(script: HTMLScriptElement) {
   const key = script.dataset.key ?? '';
   const baseUrl = new URL(script.src, window.location.href).origin;
-  const client = new DocChat({ apiKey: key, baseUrl, maxRetries: 1 });
+  const client = new AskDocs({ apiKey: key, baseUrl, maxRetries: 1 });
   const config = await client.widgetConfig();
 
   const store = storage('local');
   const session = storage('session');
-  const storeKey = `docchat:${key.slice(0, 16)}`;
+  const storeKey = `askdocs:${key.slice(0, 16)}`;
   let saved: Saved = { visitorId: randomId(), turns: [] };
   try {
     const raw = store?.getItem(storeKey);
@@ -75,7 +75,7 @@ async function start(script: HTMLScriptElement) {
     }
   };
 
-  const host = el('div', { 'data-docchat': '' });
+  const host = el('div', { 'data-askdocs': '' });
   const root = host.attachShadow({ mode: 'open' });
   const style = el('style');
   style.textContent = STYLES;
@@ -101,9 +101,9 @@ async function start(script: HTMLScriptElement) {
   header.append(title, close);
   const log = el('div', { class: 'log', role: 'log', 'aria-live': 'polite' });
   const form = el('form');
-  const label = el('label', { class: 'sr', for: 'docchat-input' }, 'Your question');
+  const label = el('label', { class: 'sr', for: 'askdocs-input' }, 'Your question');
   const input = el('textarea', {
-    id: 'docchat-input',
+    id: 'askdocs-input',
     rows: '1',
     maxlength: '2000',
     placeholder: 'Ask a question…',
@@ -213,7 +213,7 @@ async function start(script: HTMLScriptElement) {
       if (controller?.signal.aborted) turn.state = 'stopped';
       else {
         turn.state = 'error';
-        turn.error = err instanceof DocChatError ? err.message : 'Could not reach the assistant.';
+        turn.error = err instanceof AskDocsError ? err.message : 'Could not reach the assistant.';
       }
     } finally {
       controller = null;
@@ -266,24 +266,24 @@ async function start(script: HTMLScriptElement) {
 /** Entry point. Any failure is contained: the host website must keep working. */
 function boot() {
   try {
-    const w = window as unknown as { __docchatLoaded?: boolean };
-    if (w.__docchatLoaded) return;
-    w.__docchatLoaded = true;
+    const w = window as unknown as { __askdocsLoaded?: boolean };
+    if (w.__askdocsLoaded) return;
+    w.__askdocsLoaded = true;
     const script =
       (document.currentScript as HTMLScriptElement | null) ??
       document.querySelector<HTMLScriptElement>('script[data-key][src*="widget.js"]');
     if (!script?.dataset.key) {
-      console.warn('[docchat] Missing data-key on the widget script tag.');
+      console.warn('[askdocs] Missing data-key on the widget script tag.');
       return;
     }
     const go = () =>
       start(script).catch((err) => {
-        console.warn('[docchat] The chat widget could not start:', err instanceof Error ? err.message : err);
+        console.warn('[askdocs] The chat widget could not start:', err instanceof Error ? err.message : err);
       });
     if (document.body) void go();
     else document.addEventListener('DOMContentLoaded', () => void go(), { once: true });
   } catch (err) {
-    console.warn('[docchat] The chat widget could not start:', err);
+    console.warn('[askdocs] The chat widget could not start:', err);
   }
 }
 

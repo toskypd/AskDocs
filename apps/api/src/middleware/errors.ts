@@ -1,4 +1,4 @@
-import { type ApiErrorBody, AppError } from '@docchat/contracts';
+import { type ApiErrorBody, AppError } from '@askdocs/contracts';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { logOf } from './request.ts';

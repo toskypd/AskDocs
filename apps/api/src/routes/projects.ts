@@ -1,6 +1,6 @@
-import { AppError, createKeySchema, createProjectSchema, updateProjectSchema } from '@docchat/contracts';
-import { generateApiKey } from '@docchat/core';
-import { apiKeyRepo, type Project, projectRepo } from '@docchat/db';
+import { AppError, createKeySchema, createProjectSchema, updateProjectSchema } from '@askdocs/contracts';
+import { generateApiKey } from '@askdocs/core';
+import { apiKeyRepo, type Project, projectRepo } from '@askdocs/db';
 import { Router } from 'express';
 import type { AppDeps } from '../app.ts';
 import { ownerOf } from '../middleware/owner.ts';

@@ -1,5 +1,5 @@
 import { createOpenAI } from '@ai-sdk/openai';
-import type { ServerEnv } from '@docchat/contracts';
+import type { ServerEnv } from '@askdocs/contracts';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { createDocsAiClient, docsAiReranker } from './docs-ai.ts';
 import { createFakeEmbeddingModel } from './fake/embedding.ts';
@@ -40,6 +40,14 @@ const LIVE_MIN_RERANK_SCORES: Record<string, number> = { 'Xenova/ms-marco-MiniLM
 // Answers come from the given sources, so hidden reasoning only adds delay and cost (and some models reason by
 // default, spending the output-token limit before any visible text). Models without reasoning ignore this.
 const NO_REASONING = { reasoning: { effort: 'none' as const } };
+
+export const FAKE_AI_WARNING =
+  'AI_PROVIDER=fake: answers are copied from the documents by a test model, not written by an LLM. Set AI_PROVIDER=live for real answers.';
+
+/** Fake mode is for tests and offline development only; it must never be mistaken for real answers. */
+export function warnIfFakeAi(ai: Pick<AiClients, 'provider'>, logger: { warn(msg: string): void }): void {
+  if (ai.provider === 'fake') logger.warn(FAKE_AI_WARNING);
+}
 
 export function createAiClients(env: AiEnv, fake: FakeLlmOptions = {}): AiClients {
   if (env.AI_PROVIDER === 'fake') {

@@ -82,25 +82,25 @@ export function createMetrics() {
   return {
     registry: m,
     httpRequests: m.counter(
-      'docchat_http_requests_total',
+      'askdocs_http_requests_total',
       'HTTP requests by method, route group and status class.',
     ),
     chatAnswers: m.counter(
-      'docchat_chat_answers_total',
+      'askdocs_chat_answers_total',
       'Chat answers by outcome: answered, not_found, small_talk, failed, cancelled.',
     ),
     chatStepMs: m.summary(
-      'docchat_chat_step_ms',
+      'askdocs_chat_step_ms',
       'Time per chat step in milliseconds (rewrite, embed, search, rerank, first_token, total).',
     ),
-    llmTokens: m.counter('docchat_llm_tokens_total', 'LLM tokens by direction (input, output) and model.'),
-    errors: m.counter('docchat_errors_total', 'Errors by area and code.'),
+    llmTokens: m.counter('askdocs_llm_tokens_total', 'LLM tokens by direction (input, output) and model.'),
+    errors: m.counter('askdocs_errors_total', 'Errors by area and code.'),
     documentJobs: m.counter(
-      'docchat_document_jobs_total',
+      'askdocs_document_jobs_total',
       'Document jobs by result: ready, superseded, failed_permanent, failed_temporary.',
     ),
     documentStepMs: m.summary(
-      'docchat_document_step_ms',
+      'askdocs_document_step_ms',
       'Time per document step in milliseconds (parse, chunk, embed, index, total).',
     ),
   };

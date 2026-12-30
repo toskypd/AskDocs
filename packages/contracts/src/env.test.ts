@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EnvError, emailSignInEnabled, parseServerEnv } from './env.ts';
+import { EnvError, emailAllowed, emailSignInEnabled, parseServerEnv } from './env.ts';
 
 const base = {
   APP_URL: 'http://localhost:3100',
@@ -24,6 +24,34 @@ describe('parseServerEnv', () => {
     const { BETTER_AUTH_SECRET: _, ...rest } = base;
     expect(() => parseServerEnv(rest)).toThrow(EnvError);
     expect(() => parseServerEnv(rest)).toThrow(/BETTER_AUTH_SECRET/);
+  });
+
+  it('requires ALLOWED_EMAILS in production, so a public server is never open to every Google account', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      AI_PROVIDER: 'live',
+      OPENROUTER_API_KEY: 'k',
+      CHAT_MODEL: 'm',
+      REWRITE_MODEL: 'm',
+      GOOGLE_CLIENT_ID: 'id',
+      GOOGLE_CLIENT_SECRET: 'secret',
+    };
+    expect(() => parseServerEnv(prod)).toThrow(/ALLOWED_EMAILS/);
+    expect(
+      parseServerEnv({ ...prod, ALLOWED_EMAILS: 'Me@Example.com, @team.example' }).ALLOWED_EMAILS,
+    ).toEqual(['me@example.com', '@team.example']);
+  });
+
+  it('matches allowed emails exactly or by whole domain, ignoring case', () => {
+    const allowed = ['me@example.com', '@team.example'];
+    expect(emailAllowed('ME@example.com', allowed)).toBe(true);
+    expect(emailAllowed('anyone@team.example', allowed)).toBe(true);
+    expect(emailAllowed('you@example.com', allowed)).toBe(false);
+    expect(emailAllowed('x@evilteam.example', allowed)).toBe(false);
+    expect(emailAllowed('x@team.example.evil.test', allowed)).toBe(false);
+    // No list: everyone (local development only; production requires a list).
+    expect(emailAllowed('anyone@anywhere.test', [])).toBe(true);
   });
 
   it('treats empty strings as missing', () => {

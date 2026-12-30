@@ -1,5 +1,22 @@
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
+
+/** The citation sits on its word: no whitespace before it, no margin or padding around it. */
+async function expectTightCitation(answer: Locator, selector: string) {
+  const cite = answer.locator(selector).first();
+  await expect(cite).toHaveText('1');
+  const layout = await cite.evaluate((n) => {
+    const s = getComputedStyle(n);
+    return {
+      before: n.previousSibling?.textContent ?? '',
+      after: n.nextSibling?.textContent ?? '',
+      spacing: [s.marginLeft, s.marginRight, s.paddingLeft, s.paddingRight],
+    };
+  });
+  expect(layout.before).not.toMatch(/\s$/);
+  expect(layout.after).not.toMatch(/^\s+[.,;:!?]/);
+  expect(layout.spacing).toEqual(['0px', '0px', '0px', '0px']);
+}
 
 const PDF = resolve(import.meta.dirname, '../packages/testkit/fixtures/sample.pdf');
 
@@ -30,6 +47,7 @@ test('owner: sign in, create project, upload PDF, ask, see source, copy embed co
   const answer = page.getByTestId('answer').last();
   await expect(answer).toContainText('30 days');
   await expect(answer.getByTestId('sources')).toContainText('sample.pdf');
+  await expectTightCitation(answer, 'sup');
 
   await page.getByRole('link', { name: 'Embed' }).click();
   await page.getByRole('button', { name: 'New publishable key (widget)' }).click();

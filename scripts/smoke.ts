@@ -41,7 +41,7 @@ if (!login.ok) fail(`admin panel: ${login.status}`);
 step('admin panel serves the sign-in page');
 
 const widget = await fetch(`${base}/widget.js`);
-if (!widget.ok || !(await widget.text()).includes('docchat')) fail(`widget.js: ${widget.status}`);
+if (!widget.ok || !(await widget.text()).includes('askdocs')) fail(`widget.js: ${widget.status}`);
 step('widget.js is served');
 
 if (process.env.SMOKE_SK_KEY) {

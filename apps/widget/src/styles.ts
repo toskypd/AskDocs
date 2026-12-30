@@ -19,7 +19,7 @@ button:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px sol
 .msg ul, .msg ol { margin: 4px 0; padding-left: 20px; }
 .bot { background: #f1f5f9; align-self: flex-start; border-top-left-radius: 4px; }
 .user { background: #4f46e5; color: #fff; align-self: flex-end; border-top-right-radius: 4px; white-space: pre-wrap; }
-.cite { font-size: 10px; font-weight: 700; background: #e0e7ff; color: #3730a3; border-radius: 4px; padding: 0 3px; margin: 0 1px; vertical-align: super; }
+.cite { font-size: 10px; font-weight: 700; color: #3730a3; margin: 0; padding: 0; line-height: 0; vertical-align: super; }
 .msg a { color: #4338ca; }
 .sources { margin-top: 6px; padding-top: 6px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #475569; }
 .sources div { margin-top: 2px; }

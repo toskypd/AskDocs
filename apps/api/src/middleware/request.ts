@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AppMetrics } from '@docchat/core';
+import type { AppMetrics } from '@askdocs/core';
 import type { RequestHandler } from 'express';
 import type { Logger } from '../logger.ts';
 

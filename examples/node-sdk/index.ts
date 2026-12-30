@@ -1,13 +1,13 @@
-// Ask your DocChat assistant from your own server.
-//   DOCCHAT_KEY=sk_live_... DOCCHAT_URL=http://localhost:4000 node examples/node-sdk/index.ts "How do refunds work?"
-import { DocChat, DocChatError } from '@docchat/sdk';
+// Ask your AskDocs assistant from your own server.
+//   ASKDOCS_KEY=sk_live_... ASKDOCS_URL=http://localhost:4000 node examples/node-sdk/index.ts "How do refunds work?"
+import { AskDocs, AskDocsError } from '@askdocs/sdk';
 
-const apiKey = process.env.DOCCHAT_KEY;
+const apiKey = process.env.ASKDOCS_KEY;
 if (!apiKey) {
-  console.error('Set DOCCHAT_KEY to a secret key (sk_live_...) from the Embed screen.');
+  console.error('Set ASKDOCS_KEY to a secret key (sk_live_...) from the Embed screen.');
   process.exit(1);
 }
-const client = new DocChat({ apiKey, baseUrl: process.env.DOCCHAT_URL ?? 'http://localhost:4000' });
+const client = new AskDocs({ apiKey, baseUrl: process.env.ASKDOCS_URL ?? 'http://localhost:4000' });
 const question = process.argv[2] ?? 'What can you help me with?';
 
 try {
@@ -28,7 +28,7 @@ try {
   const followUp = await client.ask('Can you say that more briefly?', { conversationId });
   console.log(`\nFollow-up: ${followUp.answer}`);
 } catch (err) {
-  if (err instanceof DocChatError)
+  if (err instanceof AskDocsError)
     console.error(`\nError ${err.code}: ${err.message} (request ${err.requestId})`);
   else throw err;
   process.exit(1);

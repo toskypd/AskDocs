@@ -82,6 +82,15 @@ export function documentRepo(db: Db) {
       return count > 0;
     },
 
+    /** Queues a ready document's current version to be processed again (its search points are missing). */
+    async requeueReady(projectId: string, id: string, version: number) {
+      const { count } = await db.document.updateMany({
+        where: { id, projectId, status: 'ready', latestVersion: version, activeVersion: version },
+        data: { status: 'queued' },
+      });
+      return count > 0;
+    },
+
     async requeueFailed(projectId: string, id: string) {
       const { count } = await db.document.updateMany({
         where: { id, projectId, status: 'failed' },

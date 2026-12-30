@@ -3,7 +3,10 @@ import { startApi } from './helpers.ts';
 
 let api: Awaited<ReturnType<typeof startApi>>;
 beforeAll(async () => {
-  api = await startApi({ qdrant: true, valkey: true }, { E2E_TEST_LOGIN: 'true' });
+  api = await startApi(
+    { qdrant: true, valkey: true },
+    { E2E_TEST_LOGIN: 'true', ALLOWED_EMAILS: '@example.com, Boss@Other.test' },
+  );
 });
 afterAll(async () => api?.stop());
 
@@ -89,6 +92,23 @@ describe('owner: sign in, projects and keys', () => {
     expect((await owner.request('DELETE', `/v1/projects/${json.project.id}`)).status).toBe(204);
     expect((await owner.request('GET', `/v1/projects/${json.project.id}`)).status).toBe(404);
     expect(await api.deps.db.project.count({ where: { id: json.project.id } })).toBe(0);
+  });
+
+  it('only lets allowed emails create an account (ALLOWED_EMAILS)', async () => {
+    const stranger = api.client();
+    const refused = await stranger.request('POST', '/api/auth/sign-up/email', {
+      email: 'mallory@evil.test',
+      password: 'test-password-123',
+      name: 'mallory',
+    });
+    expect(refused.status).toBe(403);
+    expect((await stranger.request('GET', '/v1/projects')).status).toBe(401);
+    // A look-alike domain is not the allowed domain.
+    await expect(api.client().signUp('eve@notexample.com')).rejects.toThrow(/403/);
+
+    const boss = api.client();
+    await boss.signUp('boss@other.test');
+    expect((await boss.request('GET', '/v1/projects')).status).toBe(200);
   });
 
   it('supports the test-only login', async () => {

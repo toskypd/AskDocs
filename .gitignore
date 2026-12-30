@@ -16,3 +16,5 @@ playwright-report/
 .turbo/
 *.tsbuildinfo
 apps/web/next-env.d.ts
+# Database dumps written by the backup commands in docs/DEPLOYMENT.md (they contain every user's data).
+backups/

@@ -1,6 +1,6 @@
 'use client';
 
-import { readSse } from '@docchat/sdk/sse';
+import { readSse } from '@askdocs/sdk/sse';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { AnswerText } from './answer';
 import { Button, inputClass } from './ui';

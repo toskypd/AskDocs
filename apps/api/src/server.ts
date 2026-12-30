@@ -1,4 +1,5 @@
-import { EnvError } from '@docchat/contracts';
+import { warnIfFakeAi } from '@askdocs/ai';
+import { EnvError } from '@askdocs/contracts';
 import { createApp } from './app.ts';
 import { createDeps } from './deps.ts';
 
@@ -16,6 +17,7 @@ try {
 const app = createApp(deps);
 const server = app.listen(deps.env.PORT, () => {
   deps.logger.info({ port: deps.env.PORT, aiProvider: deps.env.AI_PROVIDER }, 'api listening');
+  warnIfFakeAi(deps.ai, deps.logger);
 });
 
 let stopping = false;

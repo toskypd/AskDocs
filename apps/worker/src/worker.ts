@@ -3,8 +3,8 @@ import {
   DOCUMENT_QUEUE,
   type DocumentJobData,
   documentJobId,
-} from '@docchat/contracts';
-import { documentRepo } from '@docchat/db';
+} from '@askdocs/contracts';
+import { documentRepo } from '@askdocs/db';
 import { type Job, Queue, UnrecoverableError, Worker } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { PermanentError, type PipelineDeps, processDocument } from './pipeline.ts';

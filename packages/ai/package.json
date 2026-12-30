@@ -1,5 +1,5 @@
 {
-  "name": "@docchat/ai",
+  "name": "@askdocs/ai",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
   "dependencies": {
     "@ai-sdk/openai": "^4.0.145",
     "@ai-sdk/provider": "^4.0.43",
-    "@docchat/contracts": "workspace:*",
+    "@askdocs/contracts": "workspace:*",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "ai": "^7.1.21",
     "zod": "^4.6.7"

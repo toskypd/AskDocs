@@ -38,7 +38,7 @@ export interface WidgetConfig {
   suggestedQuestions: string[];
 }
 
-export interface DocChatOptions {
+export interface AskDocsOptions {
   /** A secret key (sk_) on servers, or a publishable key (pk_) in browsers on an allowed website. */
   apiKey: string;
   /** API base URL, for example https://chat.example.com. */
@@ -49,13 +49,13 @@ export interface DocChatOptions {
 }
 
 /** Error from the API, or a network failure (`code: 'NETWORK_ERROR'`). */
-export class DocChatError extends Error {
+export class AskDocsError extends Error {
   readonly code: string;
   readonly status: number;
   readonly requestId: string | undefined;
   constructor(code: string, message: string, status: number, requestId?: string) {
     super(message);
-    this.name = 'DocChatError';
+    this.name = 'AskDocsError';
     this.code = code;
     this.status = status;
     this.requestId = requestId;
@@ -83,14 +83,14 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     );
   });
 
-export class DocChat {
+export class AskDocs {
   private readonly apiKey: string;
   private readonly baseUrl: string;
   private readonly maxRetries: number;
   private readonly fetchImpl: typeof fetch;
 
-  constructor(options: DocChatOptions) {
-    if (!options?.apiKey) throw new DocChatError('INVALID_API_KEY', 'apiKey is required', 0);
+  constructor(options: AskDocsOptions) {
+    if (!options?.apiKey) throw new AskDocsError('INVALID_API_KEY', 'apiKey is required', 0);
     this.apiKey = options.apiKey;
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
     this.maxRetries = options.maxRetries ?? 2;
@@ -111,7 +111,7 @@ export class DocChat {
     return answer;
   }
 
-  /** Asks a question and yields the answer as it is written. Throws DocChatError on failure. */
+  /** Asks a question and yields the answer as it is written. Throws AskDocsError on failure. */
   async *stream(question: string, options: AskOptions = {}): AsyncGenerator<ChatEvent> {
     const requestId = newRequestId(); // Same id on every retry, so a retry is never charged twice.
     const res = await this.request('/v1/chat', {
@@ -125,7 +125,7 @@ export class DocChat {
       requestId,
       signal: options.signal,
     });
-    if (!res.body) throw new DocChatError('NETWORK_ERROR', 'Empty response', res.status, requestId);
+    if (!res.body) throw new AskDocsError('NETWORK_ERROR', 'Empty response', res.status, requestId);
     for await (const msg of readSse(res.body, options.signal)) {
       let data: Record<string, unknown>;
       try {
@@ -134,7 +134,7 @@ export class DocChat {
         continue;
       }
       if (msg.event === 'error') {
-        throw new DocChatError(
+        throw new AskDocsError(
           String(data.code),
           String(data.message),
           0,
@@ -185,7 +185,7 @@ export class DocChat {
           await sleep(250 * 2 ** attempt, init.signal);
           continue;
         }
-        throw new DocChatError('NETWORK_ERROR', (err as Error).message || 'Network error', 0, requestId);
+        throw new AskDocsError('NETWORK_ERROR', (err as Error).message || 'Network error', 0, requestId);
       }
       if (res.ok) return res;
       if ((res.status === 429 || res.status >= 500) && attempt++ < this.maxRetries) {
@@ -207,7 +207,7 @@ export class DocChat {
       } catch {
         // Not JSON.
       }
-      throw new DocChatError(code, message, res.status, requestId);
+      throw new AskDocsError(code, message, res.status, requestId);
     }
   }
 }

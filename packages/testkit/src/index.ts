@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { parseServerEnv, type ServerEnv } from '@docchat/contracts';
+import { parseServerEnv, type ServerEnv } from '@askdocs/contracts';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { QdrantContainer, type StartedQdrantContainer } from '@testcontainers/qdrant';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
@@ -58,7 +58,7 @@ export async function startInfra(
     DOCS_AI_URL: 'http://127.0.0.1:1',
     DOCS_AI_TOKEN: randomBytes(16).toString('hex'),
     BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
-    STORAGE_LOCAL_DIR: mkdtempSync(join(tmpdir(), 'docchat-files-')),
+    STORAGE_LOCAL_DIR: mkdtempSync(join(tmpdir(), 'askdocs-files-')),
     AI_PROVIDER: 'fake',
     LOG_LEVEL: 'silent',
     ...overrides,

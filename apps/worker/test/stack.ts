@@ -1,8 +1,8 @@
 import type { AddressInfo } from 'node:net';
-import { createAiClients, createDocsAiClient, embedTexts } from '@docchat/ai';
-import { createApp } from '@docchat/api';
-import { createDeps } from '@docchat/api/deps';
-import { startFakeDocsAi, startInfra, TestClient } from '@docchat/testkit';
+import { createAiClients, createDocsAiClient, embedTexts } from '@askdocs/ai';
+import { createApp } from '@askdocs/api';
+import { createDeps } from '@askdocs/api/deps';
+import { startFakeDocsAi, startInfra, TestClient } from '@askdocs/testkit';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { expect } from 'vitest';

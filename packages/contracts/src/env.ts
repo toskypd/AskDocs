@@ -32,7 +32,7 @@ const optionalNumber = optionalString.transform((v, ctx) => {
 export const serverEnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    PRODUCT_NAME: z.string().min(1).default('DocChat'),
+    PRODUCT_NAME: z.string().min(1).default('AskDocs'),
     APP_URL: z.url(),
     API_URL: z.url(),
     PORT: z.coerce.number().int().positive().default(4000),
@@ -54,6 +54,11 @@ export const serverEnvSchema = z
     BETTER_AUTH_SECRET: z.string().min(32, 'must be at least 32 characters'),
     GOOGLE_CLIENT_ID: optionalString,
     GOOGLE_CLIENT_SECRET: optionalString,
+    /**
+     * Who may sign in to the admin panel: emails and/or whole domains ("@example.com"), comma separated.
+     * Required in production; without it any Google account could sign up and spend the paid models.
+     */
+    ALLOWED_EMAILS: csv.transform((list) => list.map((e) => e.toLowerCase())),
 
     AI_PROVIDER: z.enum(['fake', 'live']).default('fake'),
     OPENAI_API_KEY: optionalString,
@@ -108,6 +113,13 @@ export const serverEnvSchema = z
         });
       }
       require('GOOGLE_CLIENT_ID', 'in production (email sign-in is for local use only)');
+      if (env.ALLOWED_EMAILS.length === 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ALLOWED_EMAILS'],
+          message: 'is required in production: list the emails or @domains that may sign in',
+        });
+      }
     }
   });
 
@@ -129,6 +141,13 @@ export function parseServerEnv(source: Record<string, string | undefined> = proc
     throw new EnvError(result.error.issues.map((i) => `${i.path.join('.') || '(env)'} ${i.message}`));
   }
   return result.data;
+}
+
+/** True when `email` is listed, or its whole domain is ("@example.com"). An empty list allows everyone. */
+export function emailAllowed(email: string, allowed: string[]): boolean {
+  if (allowed.length === 0) return true;
+  const e = email.trim().toLowerCase();
+  return allowed.some((a) => (a.startsWith('@') ? e.endsWith(a) : e === a));
 }
 
 /** Email and password sign-in exists only for local use without Google keys. */

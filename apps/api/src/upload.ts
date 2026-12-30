@@ -4,8 +4,8 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { AppError } from '@docchat/contracts';
-import { MAX_UPLOAD_BYTES, SNIFF_BYTES } from '@docchat/core';
+import { AppError } from '@askdocs/contracts';
+import { MAX_UPLOAD_BYTES, SNIFF_BYTES } from '@askdocs/core';
 import busboy from 'busboy';
 import type { Request } from 'express';
 

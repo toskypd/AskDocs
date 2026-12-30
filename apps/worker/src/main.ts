@@ -1,10 +1,10 @@
 import { createServer } from 'node:http';
-import { createAiClients, createDocsAiClient } from '@docchat/ai';
-import { EnvError, parseServerEnv } from '@docchat/contracts';
-import { createMetrics, tokenMatches } from '@docchat/core';
-import { createDb } from '@docchat/db';
-import { collectionName, createSearchIndex } from '@docchat/search';
-import { createStorage } from '@docchat/storage';
+import { createAiClients, createDocsAiClient, warnIfFakeAi } from '@askdocs/ai';
+import { EnvError, parseServerEnv } from '@askdocs/contracts';
+import { createMetrics, tokenMatches } from '@askdocs/core';
+import { createDb } from '@askdocs/db';
+import { collectionName, createSearchIndex } from '@askdocs/search';
+import { createStorage } from '@askdocs/storage';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { DEFAULT_WORKER_SETTINGS, startDocumentWorker } from './worker.ts';
@@ -50,6 +50,7 @@ const running = startDocumentWorker(
   settings,
 );
 logger.info({ aiProvider: ai.provider, collection: search.collection }, 'worker started');
+warnIfFakeAi(ai, logger);
 
 // Optional health endpoint for container orchestrators and tests: 200 while the worker is running.
 const healthPort = Number(process.env.WORKER_HEALTH_PORT);

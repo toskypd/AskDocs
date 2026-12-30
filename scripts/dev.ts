@@ -14,7 +14,7 @@ const processes: [string, string, string[], NodeJS.ProcessEnv][] = [
   [
     'web',
     'pnpm',
-    ['--filter', '@docchat/web', 'exec', 'next', 'dev', '--port', appUrl.port || '3000'],
+    ['--filter', '@askdocs/web', 'exec', 'next', 'dev', '--port', appUrl.port || '3000'],
     { ...env, PORT: appUrl.port || '3000' },
   ],
 ];

@@ -1,9 +1,9 @@
-import { createAiClients, createDocsAiClient } from '@docchat/ai';
-import { DOCUMENT_QUEUE, type DocumentJobData, parseServerEnv, type ServerEnv } from '@docchat/contracts';
-import { createMetrics } from '@docchat/core';
-import { createDb, projectRepo } from '@docchat/db';
-import { collectionName, createSearchIndex } from '@docchat/search';
-import { createStorage, storageKeys } from '@docchat/storage';
+import { createAiClients, createDocsAiClient } from '@askdocs/ai';
+import { DOCUMENT_QUEUE, type DocumentJobData, parseServerEnv, type ServerEnv } from '@askdocs/contracts';
+import { createMetrics } from '@askdocs/core';
+import { createDb, projectRepo } from '@askdocs/db';
+import { collectionName, createSearchIndex } from '@askdocs/search';
+import { createStorage, storageKeys } from '@askdocs/storage';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { AppDeps } from './app.ts';

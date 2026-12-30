@@ -4,11 +4,13 @@ export function monthStart(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
-export type ReserveResult = { ok: true; repeat: boolean } | { ok: false };
+export type ReserveResult = { ok: true } | { ok: false; reason: 'limit' | 'duplicate' };
 
 /**
  * Monthly question limits. A question is reserved before paid work, charged once the first word is
- * sent, and released if the request fails before that. The request id makes retries free.
+ * sent, and released if the request fails before that. A released request may be retried with the same
+ * id; one still in progress or already answered may not, or reusing an id would buy unlimited answers
+ * for the price of one.
  */
 export function usageRepo(db: Db) {
   return {
@@ -18,16 +20,16 @@ export function usageRepo(db: Db) {
         await tx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${projectId}, 0))`;
         const existing = await tx.usageRecord.findUnique({ where: { requestId } });
         if (existing) {
-          if (existing.projectId !== projectId) return { ok: false };
-          if (existing.state !== 'released') return { ok: true, repeat: existing.state === 'charged' };
+          if (existing.projectId !== projectId || existing.state !== 'released')
+            return { ok: false, reason: 'duplicate' };
           // A released request is retried: it needs room under the limit like a new one.
-          if ((await usedThisMonth(tx, projectId)) >= monthlyLimit) return { ok: false };
+          if ((await usedThisMonth(tx, projectId)) >= monthlyLimit) return { ok: false, reason: 'limit' };
           await tx.usageRecord.update({ where: { requestId }, data: { state: 'reserved' } });
-          return { ok: true, repeat: false };
+          return { ok: true };
         }
-        if ((await usedThisMonth(tx, projectId)) >= monthlyLimit) return { ok: false };
+        if ((await usedThisMonth(tx, projectId)) >= monthlyLimit) return { ok: false, reason: 'limit' };
         await tx.usageRecord.create({ data: { projectId, requestId, kind: 'question', state: 'reserved' } });
-        return { ok: true, repeat: false };
+        return { ok: true };
       });
     },
 

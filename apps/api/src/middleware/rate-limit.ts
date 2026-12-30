@@ -1,4 +1,4 @@
-import { AppError } from '@docchat/contracts';
+import { AppError } from '@askdocs/contracts';
 import type { RequestHandler } from 'express';
 import type { Redis } from 'ioredis';
 import type { Logger } from '../logger.ts';

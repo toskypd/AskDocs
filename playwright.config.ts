@@ -4,12 +4,13 @@ import { defineConfig, devices } from '@playwright/test';
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 // Needs the docker-compose services (postgres, valkey, qdrant, docs-ai) running and migrated.
-// Starts the API, worker and admin panel itself, using .env plus the test-only login.
+// Starts the API, worker and admin panel itself, using .env plus the test-only login and the offline fake AI
+// (answers are checked word for word, and a test run must not call paid models even when .env is set to live).
 const APP_URL = process.env.APP_URL ?? 'http://localhost:3000';
 const API_PORT = new URL(process.env.API_URL ?? 'http://localhost:4000').port || '4000';
 const WEB_PORT = new URL(APP_URL).port || '3000';
 const SITE_PORT = process.env.E2E_SITE_PORT ?? '5180';
-const env = { E2E_TEST_LOGIN: 'true', NODE_ENV: 'test', LOG_LEVEL: 'warn' };
+const env = { E2E_TEST_LOGIN: 'true', NODE_ENV: 'test', LOG_LEVEL: 'warn', AI_PROVIDER: 'fake' };
 
 export default defineConfig({
   testDir: 'e2e',
@@ -37,7 +38,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: process.env.CI ? 'pnpm --filter @docchat/web start' : 'pnpm --filter @docchat/web dev',
+      command: process.env.CI ? 'pnpm --filter @askdocs/web start' : 'pnpm --filter @askdocs/web dev',
       url: `${APP_URL}/login`,
       env: { ...env, WEB_PORT, API_URL: `http://localhost:${API_PORT}` },
       reuseExistingServer: !process.env.CI,

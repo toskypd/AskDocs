@@ -1,6 +1,6 @@
 'use client';
 
-import { formatAnswer, type Inline } from '@docchat/sdk/format';
+import { formatAnswer, type Inline } from '@askdocs/sdk/format';
 import { Fragment } from 'react';
 
 /** Renders model output as text nodes only: bold, lists, line breaks and https links. Never raw HTML. */
@@ -38,12 +38,10 @@ function renderInline(tokens: Inline[]) {
       case 'br':
         return <br key={i} />;
       case 'cite':
+        // No margin or padding: the number sits on its word ("Ollenquist¹."). Runs read "¹,²", not "¹²".
         return (
-          <sup
-            key={i}
-            className="mx-0.5 rounded bg-indigo-50 px-1 text-[0.7rem] font-semibold text-indigo-700"
-          >
-            {t.number}
+          <sup key={i} className="text-[0.7rem] leading-none font-semibold text-indigo-700">
+            {tokens[i - 1]?.type === 'cite' ? `,${t.number}` : t.number}
           </sup>
         );
       case 'link':

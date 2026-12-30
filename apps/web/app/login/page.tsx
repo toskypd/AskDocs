@@ -42,7 +42,7 @@ function LoginForm() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4">
-      <h1 className="mb-6 text-center text-2xl font-semibold">{methods?.productName ?? 'DocChat'}</h1>
+      <h1 className="mb-6 text-center text-2xl font-semibold">{methods?.productName ?? 'AskDocs'}</h1>
       <Card className="space-y-4">
         {!methods && !error && <Spinner />}
         {error && <ErrorBox message={error} />}

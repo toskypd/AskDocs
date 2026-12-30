@@ -1,4 +1,4 @@
-import { formatAnswer, type Inline } from '@docchat/sdk/format';
+import { formatAnswer, type Inline } from '@askdocs/sdk/format';
 
 /** Builds DOM for an answer from text nodes only. Model output is never parsed as HTML. */
 export function renderAnswer(text: string): DocumentFragment {
@@ -22,7 +22,7 @@ export function renderAnswer(text: string): DocumentFragment {
 }
 
 function appendInline(parent: HTMLElement, tokens: Inline[]) {
-  for (const t of tokens) {
+  tokens.forEach((t, i) => {
     if (t.type === 'text') parent.append(document.createTextNode(t.text));
     else if (t.type === 'br') parent.append(document.createElement('br'));
     else if (t.type === 'bold') {
@@ -32,7 +32,8 @@ function appendInline(parent: HTMLElement, tokens: Inline[]) {
     } else if (t.type === 'cite') {
       const s = document.createElement('span');
       s.className = 'cite';
-      s.textContent = String(t.number);
+      // A run of citations reads "¹,²", not "¹²".
+      s.textContent = tokens[i - 1]?.type === 'cite' ? `,${t.number}` : String(t.number);
       parent.append(s);
     } else if (t.type === 'link' && t.href.startsWith('https:')) {
       const a = document.createElement('a');
@@ -42,5 +43,5 @@ function appendInline(parent: HTMLElement, tokens: Inline[]) {
       a.textContent = t.text;
       parent.append(a);
     }
-  }
+  });
 }

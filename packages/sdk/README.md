@@ -1,13 +1,13 @@
-# DocChat SDK
+# AskDocs SDK
 
-TypeScript client for a DocChat assistant. No runtime dependencies; uses the built-in `fetch` (Node.js 20+, Deno, Bun, browsers).
+TypeScript client for a AskDocs assistant. No runtime dependencies; uses the built-in `fetch` (Node.js 20+, Deno, Bun, browsers).
 
 > Not published to npm yet. Use it from this repository (`workspace:*`) for now.
 
 ```ts
-import { DocChat } from '@docchat/sdk';
+import { AskDocs } from '@askdocs/sdk';
 
-const client = new DocChat({ apiKey: process.env.DOCCHAT_KEY!, baseUrl: 'https://chat.example.com' });
+const client = new AskDocs({ apiKey: process.env.ASKDOCS_KEY!, baseUrl: 'https://chat.example.com' });
 
 // Whole answer
 const answer = await client.ask('How do refunds work?');
@@ -25,7 +25,7 @@ await client.ask('And for annual plans?', { conversationId: answer.conversationI
 - Use a **secret key** (`sk_`) on servers. In browsers, use a **publishable key** (`pk_`) on a website listed under Allowed websites. Secret keys are refused from browsers.
 - The key is sent in the `Authorization` header, never in the URL.
 - `AbortSignal` is supported: `client.ask(q, { signal })`.
-- Errors are `DocChatError` with `code` (for example `QUOTA_EXCEEDED`, `RATE_LIMITED`, `INVALID_API_KEY`), `status` and `requestId`.
+- Errors are `AskDocsError` with `code` (for example `QUOTA_EXCEEDED`, `RATE_LIMITED`, `INVALID_API_KEY`), `status` and `requestId`.
 - Network errors and `429`/`5xx` answers are retried (twice by default) **only before the answer starts**, with the same request id, so a retry is never charged twice.
 
 Events from `stream()`: `start` (`conversationId`, `messageId`), `delta` (`text`), `sources` (`sources`: `{ number, document, page, snippet }[]`, only those cited), `done` (`answerable`).

@@ -1,4 +1,4 @@
-import { AppError, type Source, type StreamEvent } from '@docchat/contracts';
+import { AppError, type Source, type StreamEvent } from '@askdocs/contracts';
 import {
   AnswerStreamFilter,
   buildInstructions,
@@ -12,8 +12,8 @@ import {
   smallTalk,
   smallTalkReply,
   sourceSnippet,
-} from '@docchat/core';
-import { chatRepo, type Project, usageRepo } from '@docchat/db';
+} from '@askdocs/core';
+import { chatRepo, type Project, usageRepo } from '@askdocs/db';
 import { generateText, type ModelMessage, Output, streamText } from 'ai';
 import { z } from 'zod';
 import type { AppDeps } from '../app.ts';
@@ -53,6 +53,11 @@ export async function reserveQuestion(
     usageKey(input),
     input.project.monthlyQuestionLimit,
   );
+  if (!result.ok && result.reason === 'duplicate')
+    throw new AppError(
+      'DUPLICATE_REQUEST',
+      'This request was already sent. Ask again with a new request id.',
+    );
   if (!result.ok)
     throw new AppError('QUOTA_EXCEEDED', 'This assistant has reached its monthly question limit.');
   return true;

@@ -206,22 +206,22 @@ importers:
 
   apps/api:
     dependencies:
-      '@docchat/ai':
+      '@askdocs/ai':
         specifier: workspace:*
         version: link:../../packages/ai
-      '@docchat/contracts':
+      '@askdocs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@docchat/core':
+      '@askdocs/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@docchat/db':
+      '@askdocs/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@docchat/search':
+      '@askdocs/search':
         specifier: workspace:*
         version: link:../../packages/search
-      '@docchat/storage':
+      '@askdocs/storage':
         specifier: workspace:*
         version: link:../../packages/storage
       ai:
@@ -249,7 +249,7 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@docchat/testkit':
+      '@askdocs/testkit':
         specifier: workspace:*
         version: link:../../packages/testkit
       '@types/busboy':
@@ -261,7 +261,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@docchat/sdk':
+      '@askdocs/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
       better-auth:
@@ -292,7 +292,7 @@ importers:
 
   apps/widget:
     dependencies:
-      '@docchat/sdk':
+      '@askdocs/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
     devDependencies:
@@ -302,22 +302,22 @@ importers:
 
   apps/worker:
     dependencies:
-      '@docchat/ai':
+      '@askdocs/ai':
         specifier: workspace:*
         version: link:../../packages/ai
-      '@docchat/contracts':
+      '@askdocs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@docchat/core':
+      '@askdocs/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@docchat/db':
+      '@askdocs/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@docchat/search':
+      '@askdocs/search':
         specifier: workspace:*
         version: link:../../packages/search
-      '@docchat/storage':
+      '@askdocs/storage':
         specifier: workspace:*
         version: link:../../packages/storage
       bullmq:
@@ -330,10 +330,10 @@ importers:
         specifier: ^10.4.0
         version: 10.4.0
     devDependencies:
-      '@docchat/api':
+      '@askdocs/api':
         specifier: workspace:*
         version: link:../api
-      '@docchat/testkit':
+      '@askdocs/testkit':
         specifier: workspace:*
         version: link:../../packages/testkit
       ai:
@@ -345,28 +345,28 @@ importers:
 
   evals:
     dependencies:
-      '@docchat/ai':
+      '@askdocs/ai':
         specifier: workspace:*
         version: link:../packages/ai
-      '@docchat/api':
+      '@askdocs/api':
         specifier: workspace:*
         version: link:../apps/api
-      '@docchat/contracts':
+      '@askdocs/contracts':
         specifier: workspace:*
         version: link:../packages/contracts
-      '@docchat/core':
+      '@askdocs/core':
         specifier: workspace:*
         version: link:../packages/core
-      '@docchat/db':
+      '@askdocs/db':
         specifier: workspace:*
         version: link:../packages/db
-      '@docchat/search':
+      '@askdocs/search':
         specifier: workspace:*
         version: link:../packages/search
-      '@docchat/storage':
+      '@askdocs/storage':
         specifier: workspace:*
         version: link:../packages/storage
-      '@docchat/worker':
+      '@askdocs/worker':
         specifier: workspace:*
         version: link:../apps/worker
       '@openrouter/ai-sdk-provider':
@@ -384,7 +384,7 @@ importers:
 
   examples/node-sdk:
     dependencies:
-      '@docchat/sdk':
+      '@askdocs/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
 
@@ -396,7 +396,7 @@ importers:
       '@ai-sdk/provider':
         specifier: ^4.0.43
         version: 4.0.43
-      '@docchat/contracts':
+      '@askdocs/contracts':
         specifier: workspace:*
         version: link:../contracts
       '@openrouter/ai-sdk-provider':
@@ -417,7 +417,7 @@ importers:
 
   packages/core:
     dependencies:
-      '@docchat/contracts':
+      '@askdocs/contracts':
         specifier: workspace:*
         version: link:../contracts
       gpt-tokenizer:
@@ -452,7 +452,7 @@ importers:
 
   packages/testkit:
     dependencies:
-      '@docchat/contracts':
+      '@askdocs/contracts':
         specifier: workspace:*
         version: link:../contracts
       '@testcontainers/postgresql':

@@ -1,7 +1,7 @@
-import { type AiClients, embedTexts } from '@docchat/ai';
-import { CHAT_SETTINGS, type ContextChunk, rerankText } from '@docchat/core';
-import { chatRepo, type Db } from '@docchat/db';
-import type { SearchIndex, SearchMode } from '@docchat/search';
+import { type AiClients, embedTexts } from '@askdocs/ai';
+import { CHAT_SETTINGS, type ContextChunk, rerankText } from '@askdocs/core';
+import { chatRepo, type Db } from '@askdocs/db';
+import type { SearchIndex, SearchMode } from '@askdocs/search';
 import type { Logger } from 'pino';
 
 export interface RetrieveDeps {

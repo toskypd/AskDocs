@@ -1,4 +1,21 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+
+/** The citation sits on its word: no whitespace before it, no margin or padding around it. */
+async function expectTightCitation(answer: Locator, selector: string) {
+  const cite = answer.locator(selector).first();
+  await expect(cite).toHaveText('1');
+  const layout = await cite.evaluate((n) => {
+    const s = getComputedStyle(n);
+    return {
+      before: n.previousSibling?.textContent ?? '',
+      after: n.nextSibling?.textContent ?? '',
+      spacing: [s.marginLeft, s.marginRight, s.paddingLeft, s.paddingRight],
+    };
+  });
+  expect(layout.before).not.toMatch(/\s$/);
+  expect(layout.after).not.toMatch(/^\s+[.,;:!?]/);
+  expect(layout.spacing).toEqual(['0px', '0px', '0px', '0px']);
+}
 
 const SITE = `http://localhost:${process.env.E2E_SITE_PORT ?? '5180'}`;
 const APP_URL = process.env.APP_URL ?? 'http://localhost:3000';
@@ -73,6 +90,7 @@ test('visitor: streamed answer with source, follow-up, page change, honest "not 
   const first = await ask(page, 'How long are refunds available on the Pro plan?');
   await expect(first).toContainText('30 days');
   await expect(first.getByTestId('widget-sources')).toContainText('refunds.txt');
+  await expectTightCitation(first, '.cite');
 
   const followUp = await ask(page, 'How much does it cost?');
   await expect(followUp).toContainText('29 dollars');
@@ -101,7 +119,7 @@ test('test 11: HTML or script in an answer is shown as text', async ({ page }) =
   await expect(answer).toContainText('<img src=x onerror="window.__xss=1">');
   expect(await page.evaluate(() => (window as any).__xss)).toBeUndefined();
   const injected = await page.evaluate(() => {
-    const root = document.querySelector('[data-docchat]')?.shadowRoot;
+    const root = document.querySelector('[data-askdocs]')?.shadowRoot;
     return root
       ? root.querySelectorAll(
           '[data-testid="widget-answer"] img, [data-testid="widget-answer"] script, [data-testid="widget-answer"] b',

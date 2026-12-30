@@ -73,7 +73,7 @@ Answers are turned into safe data first (paragraphs, lists, bold, `https:` links
 
 **Widget.** A website owner pastes one line: `<script src="https://YOUR-HOST/widget.js" data-key="pk_live_..." async></script>`. The script is about 6 KB compressed. It draws a chat button in the corner inside a Shadow DOM, a sealed-off part of the page, so the website's styles can't change the widget and the widget's styles can't change the website. It asks the API for the assistant's name, welcome message and suggested questions, then streams answers with numbered sources. The conversation is saved in the browser, so it continues when the visitor opens another page. It has Stop and Retry, thumbs up and down, Enter to send, Escape to close, and goes full screen on phones. Answers are drawn as plain text (only bold, lists, line breaks and `https:` links), so HTML or scripts inside an answer appear as text and never run. If anything goes wrong, the widget quietly does nothing, and the website keeps working.
 
-**SDK.** Developers can call the assistant from their own code: `new DocChat({ apiKey }).ask('How do refunds work?')`, or `stream()` for word-by-word output. It has no dependencies, sends the key only in a header, can be cancelled with an `AbortSignal`, throws typed errors, and retries only before an answer starts.
+**SDK.** Developers can call the assistant from their own code: `new AskDocs({ apiKey }).ask('How do refunds work?')`, or `stream()` for word-by-word output. It has no dependencies, sends the key only in a header, can be cancelled with an `AbortSignal`, throws typed errors, and retries only before an answer starts.
 
 ## Phase 7: running it in production
 

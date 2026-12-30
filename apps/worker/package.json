@@ -1,5 +1,5 @@
 {
-  "name": "@docchat/worker",
+  "name": "@askdocs/worker",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,19 +12,19 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@docchat/ai": "workspace:*",
-    "@docchat/contracts": "workspace:*",
-    "@docchat/core": "workspace:*",
-    "@docchat/db": "workspace:*",
-    "@docchat/search": "workspace:*",
-    "@docchat/storage": "workspace:*",
+    "@askdocs/ai": "workspace:*",
+    "@askdocs/contracts": "workspace:*",
+    "@askdocs/core": "workspace:*",
+    "@askdocs/db": "workspace:*",
+    "@askdocs/search": "workspace:*",
+    "@askdocs/storage": "workspace:*",
     "bullmq": "^6.9.3",
     "ioredis": "^6.2.0",
     "pino": "^10.4.0"
   },
   "devDependencies": {
-    "@docchat/api": "workspace:*",
-    "@docchat/testkit": "workspace:*",
+    "@askdocs/api": "workspace:*",
+    "@askdocs/testkit": "workspace:*",
     "ai": "^7.1.21",
     "testcontainers": "^12.2.4"
   }

@@ -63,14 +63,26 @@ const TOKEN =
 export function inline(text: string): Inline[] {
   const out: Inline[] = [];
   let last = 0;
+  const pushText = (t: string) => {
+    // A citation sits on its word: "Ollenquist [1]." reads "Ollenquist¹.", with no space before the full stop.
+    const prev = out.at(-1);
+    const value = prev?.type === 'cite' ? t.replace(/^\s+(?=[.,;:!?)]|$)/, '') : t;
+    if (value) out.push({ type: 'text', text: value });
+  };
   for (const m of text.matchAll(TOKEN)) {
-    if (m.index > last) out.push({ type: 'text', text: text.slice(last, m.index) });
+    if (m.index > last) pushText(text.slice(last, m.index));
     if (m[1] !== undefined) out.push({ type: 'bold', text: m[1] });
     else if (m[2] !== undefined && m[3] !== undefined) out.push({ type: 'link', text: m[2], href: m[3] });
-    else if (m[4] !== undefined) out.push({ type: 'cite', number: Number(m[4]) });
-    else if (m[5] !== undefined) out.push({ type: 'link', text: m[5], href: m[5] });
+    else if (m[4] !== undefined) {
+      const prev = out.at(-1);
+      if (prev?.type === 'text') {
+        prev.text = prev.text.trimEnd();
+        if (!prev.text) out.pop();
+      }
+      out.push({ type: 'cite', number: Number(m[4]) });
+    } else if (m[5] !== undefined) out.push({ type: 'link', text: m[5], href: m[5] });
     last = m.index + m[0].length;
   }
-  if (last < text.length) out.push({ type: 'text', text: text.slice(last) });
+  if (last < text.length) pushText(text.slice(last));
   return out;
 }

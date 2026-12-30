@@ -1,5 +1,5 @@
 {
-  "name": "@docchat/web",
+  "name": "@askdocs/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@docchat/sdk": "workspace:*",
+    "@askdocs/sdk": "workspace:*",
     "better-auth": "1.7.32",
     "next": "16.5.3",
     "react": "^19.3.1",

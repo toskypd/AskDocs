@@ -1,9 +1,9 @@
-import { type AiClients, type DocsAiClient, DocsAiError, embedTexts } from '@docchat/ai';
-import type { DocumentJobData } from '@docchat/contracts';
-import { type AppMetrics, chunkBlocks, chunkId, embeddingText } from '@docchat/core';
-import { type Db, documentRepo } from '@docchat/db';
-import type { SearchIndex } from '@docchat/search';
-import { type FileStorage, storageKeys } from '@docchat/storage';
+import { type AiClients, type DocsAiClient, DocsAiError, embedTexts } from '@askdocs/ai';
+import type { DocumentJobData } from '@askdocs/contracts';
+import { type AppMetrics, chunkBlocks, chunkId, embeddingText } from '@askdocs/core';
+import { type Db, documentRepo } from '@askdocs/db';
+import type { SearchIndex } from '@askdocs/search';
+import { type FileStorage, storageKeys } from '@askdocs/storage';
 import type { Logger } from 'pino';
 
 export interface PipelineDeps {
