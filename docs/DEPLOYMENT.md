@@ -23,7 +23,7 @@ Edit `.env`:
 | `NODE_ENV` | `production` |
 | `APP_URL` | `https://chat.example.com` (the public address) |
 | `API_URL` | the same as `APP_URL` (the admin panel proxies the API) |
-| `POSTGRES_PASSWORD` | a long random value: `openssl rand -hex 24` |
+| `POSTGRES_PASSWORD`, `VALKEY_PASSWORD`, `QDRANT_API_KEY` | long random values: `openssl rand -hex 24` each. Valkey and Qdrant are only reachable inside Docker, but the passwords stop another compromised container from reading or changing them |
 | `DOCS_AI_TOKEN`, `BETTER_AUTH_SECRET` | `openssl rand -hex 32` each |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from Google Cloud Console. Authorised redirect URI: `https://chat.example.com/api/auth/callback/google` |
 | `ALLOWED_EMAILS` | who may sign in, comma separated: emails and/or whole domains, for example `me@example.com,@mycompany.com`. Required: without it any Google account could sign up and spend your AI budget. Removing someone takes effect on their next request |
@@ -59,6 +59,8 @@ chat.example.com {
 
 Visitors' websites then embed `<script src="https://chat.example.com/widget.js" data-key="pk_live_..." async></script>`.
 
+**The proxy must set `X-Forwarded-For`.** The per-visitor rate limit uses the visitor's IP address, which the app reads from that header (the admin panel only listens on `127.0.0.1`, so every request comes through your proxy). Caddy replaces any value the visitor sent with the real address, which is what you want. With nginx, use `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (the app takes the address your proxy added, not the visitor's own entry). Do not expose port 3000 directly or use a proxy that passes the header through unchanged: visitors could then fake their address and dodge the per-IP limit (the per-key limit and the monthly quota still apply).
+
 ## 4. Check it
 
 ```bash
@@ -73,7 +75,7 @@ docker compose -f docker-compose.prod.yml exec api node -e "fetch('http://127.0.
 Before a real deployment you can try the production images on any machine, with the offline fakes and the test-only login (never use this overlay for a real deployment):
 
 ```bash
-cp .env.example .env.smoke   # fill in the two secrets and POSTGRES_PASSWORD; leave AI keys empty
+cp .env.example .env.smoke   # fill in the two secrets, POSTGRES_PASSWORD, VALKEY_PASSWORD and QDRANT_API_KEY; leave AI keys empty
 ENV_FILE=.env.smoke docker compose -f docker-compose.prod.yml -f docker-compose.smoke.yml up -d --build --wait
 node scripts/smoke.ts http://localhost:3000
 ```

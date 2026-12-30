@@ -25,4 +25,7 @@ Especially interesting:
 - The language model has no tools, so text inside documents cannot trigger actions.
 - The app refuses to start if a required secret is missing, and refuses fake AI or test login in production.
 - Only emails or domains listed in `ALLOWED_EMAILS` can create an admin account or use the admin API; production refuses to start without the list. Anyone who can sign in can spend the operator's AI budget through their own projects, so keep the list to people you trust.
+- Owners have limits (projects, documents and storage per project, uploads per hour, test-chat questions per minute), and the parser refuses PDFs and slide decks over 500 pages and Office files that unpack to more than 300 MB (ZIP bombs). All limits are settings; see `.env.example`.
+- Owner changes must come from the admin panel's own origin; the admin panel sends a Content-Security-Policy that forbids framing.
+- The per-visitor rate limit relies on the reverse proxy setting `X-Forwarded-For` (see docs/DEPLOYMENT.md).
 - Each chat request id can be answered once. Reusing the id of a request that is in progress or already answered is refused (`409 DUPLICATE_REQUEST`), so the monthly quota cannot be bypassed by replaying an id. A request that failed before any answer can be retried with the same id.

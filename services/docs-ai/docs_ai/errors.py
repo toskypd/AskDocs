@@ -23,6 +23,23 @@ def unreadable() -> ParseError:
     )
 
 
+def too_many_pages(pages: int, limit: int) -> ParseError:
+    return ParseError(
+        "TOO_MANY_PAGES",
+        f"This file has {pages} pages or slides; the limit is {limit}. Split it and upload the parts.",
+        422,
+    )
+
+
+def too_complex() -> ParseError:
+    return ParseError(
+        "FILE_TOO_COMPLEX",
+        "This file unpacks to far more data than it appears to contain, so it was not read. "
+        "Save it again and retry.",
+        422,
+    )
+
+
 def unsupported(ext: str) -> ParseError:
     return ParseError("UNSUPPORTED_FILE_TYPE", f"Files of type '{ext}' are not supported.", 415)
 

@@ -118,9 +118,9 @@ export interface NumberedSource extends ContextChunk {
 
 const escapeAttr = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-/** Source text must not be able to close its own tag and pose as instructions. */
+/** Source text must not be able to close its own tag (or the whole <sources> block) and pose as instructions. */
 const escapeBody = (s: string) =>
-  s.replace(/<\/?\s*source\b[^>]*>/gi, (m) => m.replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+  s.replace(/<\s*\/?\s*sources?\b[^>]*>/gi, (m) => m.replace(/</g, '&lt;').replace(/>/g, '&gt;'));
 
 /** Numbers chunks 1..n in rank order until the token budget is used. */
 export function selectSources(

@@ -38,7 +38,13 @@ export function projectRoutes(deps: AppDeps): Router {
 
   r.post('/', async (req, res) => {
     const { name } = createProjectSchema.parse(req.body);
-    const project = await projects.create(ownerOf(res.locals).id, name);
+    const ownerId = ownerOf(res.locals).id;
+    if ((await projects.countForOwner(ownerId)) >= deps.env.MAX_PROJECTS_PER_OWNER)
+      throw new AppError(
+        'LIMIT_REACHED',
+        `You can have at most ${deps.env.MAX_PROJECTS_PER_OWNER} projects.`,
+      );
+    const project = await projects.create(ownerId, name);
     res.status(201).json({ project: projectView(project) });
   });
 

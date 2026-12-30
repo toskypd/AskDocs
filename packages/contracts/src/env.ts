@@ -72,6 +72,13 @@ export const serverEnvSchema = z
     RERANK_MODEL: z.string().min(1).default('Xenova/ms-marco-MiniLM-L-6-v2'),
     MIN_RERANK_SCORE: optionalNumber,
 
+    // Per-owner limits, so one account cannot fill the disk, the parse queue or the AI budget.
+    MAX_PROJECTS_PER_OWNER: z.coerce.number().int().positive().default(50),
+    MAX_DOCUMENTS_PER_PROJECT: z.coerce.number().int().positive().default(1000),
+    MAX_PROJECT_STORAGE_MB: z.coerce.number().int().positive().default(2048),
+    UPLOADS_PER_OWNER_PER_HOUR: z.coerce.number().int().positive().default(200),
+    ADMIN_QUESTIONS_PER_OWNER_PER_MINUTE: z.coerce.number().int().positive().default(30),
+
     /** When set, GET /metrics is served to requests with `Authorization: Bearer <token>`. */
     METRICS_TOKEN: optionalString,
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -86,6 +93,14 @@ export const serverEnvSchema = z
         code: 'custom',
         path: ['GOOGLE_CLIENT_ID'],
         message: 'set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither',
+      });
+    }
+    // Google sign-in means real accounts from anywhere, so a list is needed in any environment, not only production.
+    if (env.GOOGLE_CLIENT_ID && env.NODE_ENV !== 'production' && env.ALLOWED_EMAILS.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ALLOWED_EMAILS'],
+        message: 'is required when Google sign-in is set up: list the emails or @domains that may sign in',
       });
     }
     if (env.AI_PROVIDER === 'live') {

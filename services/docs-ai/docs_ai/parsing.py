@@ -5,12 +5,20 @@ from __future__ import annotations
 import logging
 import os
 import re
+import zipfile
 from pathlib import Path
 from typing import Any
 
-from .errors import ParseError, password_protected, unreadable, unsupported
+from .errors import ParseError, password_protected, too_complex, too_many_pages, unreadable, unsupported
 
 log = logging.getLogger("docs_ai.parsing")
+
+# Checked before Docling starts, so one huge or hostile file cannot tie up the single parse worker for minutes
+# or exhaust its memory. Failures are permanent (422): the worker does not retry them.
+MAX_PAGES = int(os.environ.get("MAX_PAGES", "500"))  # PDF pages or PowerPoint slides
+MAX_UNPACKED_BYTES = int(os.environ.get("MAX_UNPACKED_BYTES", str(300 * 1024 * 1024)))  # DOCX/PPTX contents
+MAX_ZIP_ENTRIES = int(os.environ.get("MAX_ZIP_ENTRIES", "10000"))
+OFFICE_EXTENSIONS = {".docx", ".pptx"}
 
 DOCLING_EXTENSIONS = {".pdf", ".docx", ".pptx", ".html", ".htm", ".md", ".markdown", ".png", ".jpg", ".jpeg"}
 TEXT_EXTENSIONS = {".txt"}
@@ -65,6 +73,8 @@ def parse_file(path: str, filename: str) -> dict[str, Any]:
         raise unsupported(ext)
     if ext == ".pdf":
         _check_pdf(path)
+    if ext in OFFICE_EXTENSIONS:
+        _check_office(path, ext)
     warm()
     try:
         # Docling picks the backend from the extension, so give it a path with the right one.
@@ -90,11 +100,33 @@ def _check_pdf(path: str) -> None:
 
     try:
         pdf = pdfium.PdfDocument(path)
+        pages = len(pdf)
         pdf.close()
     except pdfium.PdfiumError as exc:
         if "password" in str(exc).lower():
             raise password_protected() from exc
         raise unreadable() from exc
+    if pages > MAX_PAGES:
+        raise too_many_pages(pages, MAX_PAGES)
+
+
+_SLIDE = re.compile(r"^ppt/slides/slide\d+\.xml$")
+
+
+def _check_office(path: str, ext: str) -> None:
+    """DOCX and PPTX are ZIP files: refuse ones that would unpack to far more than they weigh (ZIP bombs)."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            entries = z.infolist()
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise unreadable() from exc
+    unpacked = sum(e.file_size for e in entries)
+    if len(entries) > MAX_ZIP_ENTRIES or unpacked > MAX_UNPACKED_BYTES:
+        raise too_complex()
+    if ext == ".pptx":
+        slides = sum(1 for e in entries if _SLIDE.match(e.filename))
+        if slides > MAX_PAGES:
+            raise too_many_pages(slides, MAX_PAGES)
 
 
 def _parse_text(text: str) -> dict[str, Any]:

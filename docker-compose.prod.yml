@@ -10,8 +10,9 @@ x-server: &server
   environment: &server-env
     NODE_ENV: production
     DATABASE_URL: postgresql://askdocs:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/askdocs
-    REDIS_URL: redis://valkey:6379
+    REDIS_URL: redis://:${VALKEY_PASSWORD:?set VALKEY_PASSWORD}@valkey:6379
     QDRANT_URL: http://qdrant:6333
+    QDRANT_API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY}
     DOCS_AI_URL: http://docs-ai:8000
     STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
     STORAGE_LOCAL_DIR: /data/files
@@ -36,13 +37,28 @@ services:
 
   valkey:
     image: valkey/valkey:8.1.13-alpine
-    command: ["valkey-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    # Password protected, so another compromised container cannot read the queue or rate-limit counters.
+    command:
+      [
+        "valkey-server",
+        "--appendonly",
+        "yes",
+        "--maxmemory-policy",
+        "noeviction",
+        "--requirepass",
+        "${VALKEY_PASSWORD:?set VALKEY_PASSWORD}",
+      ]
+    environment:
+      REDISCLI_AUTH: ${VALKEY_PASSWORD:?set VALKEY_PASSWORD}
     volumes: [valkey-data:/data]
     restart: unless-stopped
-    healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 5s, timeout: 3s, retries: 30 }
+    healthcheck:
+      { test: ["CMD-SHELL", "valkey-cli ping | grep -q PONG"], interval: 5s, timeout: 3s, retries: 30 }
 
   qdrant:
     image: qdrant/qdrant:v1.21.0
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY}
     volumes: [qdrant-data:/qdrant/storage]
     restart: unless-stopped
     healthcheck:
@@ -59,6 +75,8 @@ services:
     environment:
       DOCS_AI_TOKEN: ${DOCS_AI_TOKEN:?set DOCS_AI_TOKEN}
       RERANK_MODEL: ${RERANK_MODEL:-Xenova/ms-marco-MiniLM-L-6-v2}
+      MAX_PAGES: ${MAX_PAGES:-500}
+      MAX_UNPACKED_BYTES: ${MAX_UNPACKED_BYTES:-314572800}
     mem_limit: 3g
     restart: unless-stopped
     healthcheck:

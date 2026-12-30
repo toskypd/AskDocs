@@ -5,6 +5,7 @@ import { type Document, documentRepo, Prisma } from '@askdocs/db';
 import { storageKeys, uploadTempDir } from '@askdocs/storage';
 import { Router } from 'express';
 import type { AppDeps } from '../app.ts';
+import { ownerRateLimit } from '../middleware/rate-limit.ts';
 import { receiveFile } from '../upload.ts';
 import { loadOwnedProject } from './projects.ts';
 
@@ -45,8 +46,15 @@ export function documentRoutes(deps: AppDeps): Router {
     res.json({ documents: (await docs.listForProject(p.id)).map(documentView) });
   });
 
+  const uploadLimit = ownerRateLimit(
+    deps.redis,
+    deps.logger,
+    { name: 'uploads', limit: deps.env.UPLOADS_PER_OWNER_PER_HOUR, windowSeconds: 3600 },
+    'Too many uploads.',
+  );
+
   // Upload -> check -> store file -> save row (queued) -> add job -> 202.
-  r.post('/', async (req, res) => {
+  r.post('/', uploadLimit, async (req, res) => {
     const p = await project(res.locals, projectIdOf(req.params));
     const file = await receiveFile(req, uploadTempDir(deps.env));
     try {
@@ -81,6 +89,23 @@ export function documentRoutes(deps: AppDeps): Router {
       }
 
       const existing = await docs.findByFilename(p.id, filename);
+      // Per-project limits. A new version replaces its document, so it adds no document and only its size change.
+      const totals = await docs.totalsForProject(p.id);
+      if (!existing && totals.documents >= deps.env.MAX_DOCUMENTS_PER_PROJECT) {
+        throw new AppError(
+          'LIMIT_REACHED',
+          `A project can have at most ${deps.env.MAX_DOCUMENTS_PER_PROJECT} documents. Delete some first.`,
+        );
+      }
+      if (
+        totals.bytes - (existing?.sizeBytes ?? 0) + file.sizeBytes >
+        deps.env.MAX_PROJECT_STORAGE_MB * 1024 * 1024
+      ) {
+        throw new AppError(
+          'LIMIT_REACHED',
+          `This project's documents can use at most ${deps.env.MAX_PROJECT_STORAGE_MB} MB. Delete some first.`,
+        );
+      }
       if (existing) {
         // Same name in the same project: a new version. The current version keeps answering until it is ready.
         const version = existing.latestVersion + 1;

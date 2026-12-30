@@ -22,6 +22,16 @@ export function documentRepo(db: Db) {
       return db.document.findMany({ where: { projectId }, orderBy: { createdAt: 'desc' } });
     },
 
+    /** Number of documents and their total size (latest versions), for the per-project limits. */
+    async totalsForProject(projectId: string) {
+      const t = await db.document.aggregate({
+        where: { projectId },
+        _count: true,
+        _sum: { sizeBytes: true },
+      });
+      return { documents: t._count, bytes: Number(t._sum.sizeBytes ?? 0) };
+    },
+
     getForProject(projectId: string, id: string) {
       if (!isUuid(id)) return Promise.resolve(null);
       return db.document.findFirst({ where: { id, projectId } });

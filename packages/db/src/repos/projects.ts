@@ -18,6 +18,10 @@ export function projectRepo(db: Db) {
       return db.project.findFirst({ where: owned(ownerId, id) });
     },
 
+    countForOwner(ownerId: string) {
+      return db.project.count({ where: { ownerId, deletedAt: null } });
+    },
+
     create(ownerId: string, name: string) {
       return db.project.create({ data: { ownerId, name } });
     },

@@ -11,7 +11,7 @@ import { type Request, type Response, Router } from 'express';
 import type { AppDeps } from '../app.ts';
 import { answerQuestion, type ChatDeps, reserveQuestion } from '../chat/service.ts';
 import { chatPreflight, keyOf, requireApiKey } from '../middleware/api-key.ts';
-import { chatRateLimit } from '../middleware/rate-limit.ts';
+import { chatRateLimit, ownerRateLimit } from '../middleware/rate-limit.ts';
 import { logOf } from '../middleware/request.ts';
 import { loadOwnedProject } from './projects.ts';
 
@@ -142,7 +142,14 @@ export function ownerChatRoutes(deps: AppDeps): Router {
   const r = Router({ mergeParams: true });
   const projectId = (req: Request) => (req.params as { id?: string }).id ?? '';
 
-  r.post('/chat', async (req, res) => {
+  const ownerLimit = ownerRateLimit(
+    deps.redis,
+    deps.logger,
+    { name: 'admin-chat', limit: deps.env.ADMIN_QUESTIONS_PER_OWNER_PER_MINUTE, windowSeconds: 60 },
+    'Too many questions.',
+  );
+
+  r.post('/chat', ownerLimit, async (req, res) => {
     const project = await loadOwnedProject(deps, res.locals, projectId(req));
     await handleAsk(deps, req, res, project, 'admin');
   });

@@ -5,7 +5,15 @@ let api: Awaited<ReturnType<typeof startApi>>;
 beforeAll(async () => {
   api = await startApi(
     { qdrant: true, valkey: true },
-    { E2E_TEST_LOGIN: 'true', ALLOWED_EMAILS: '@example.com, Boss@Other.test' },
+    {
+      E2E_TEST_LOGIN: 'true',
+      ALLOWED_EMAILS: '@example.com, Boss@Other.test',
+      // Low limits so the per-owner limits can be tested without thousands of files.
+      MAX_PROJECTS_PER_OWNER: '3',
+      MAX_DOCUMENTS_PER_PROJECT: '2',
+      MAX_PROJECT_STORAGE_MB: '1',
+      UPLOADS_PER_OWNER_PER_HOUR: '6',
+    },
   );
 });
 afterAll(async () => api?.stop());
@@ -109,6 +117,68 @@ describe('owner: sign in, projects and keys', () => {
     const boss = api.client();
     await boss.signUp('boss@other.test');
     expect((await boss.request('GET', '/v1/projects')).status).toBe(200);
+  });
+
+  it('limits projects per owner', async () => {
+    const owner = api.client();
+    await owner.signUp('limits-projects@example.com');
+    for (let i = 1; i <= 3; i++)
+      expect((await owner.request('POST', '/v1/projects', { name: `P${i}` })).status).toBe(201);
+    const fourth = await owner.request('POST', '/v1/projects', { name: 'P4' });
+    expect(fourth.status).toBe(403);
+    expect(fourth.json.error.code).toBe('LIMIT_REACHED');
+  });
+
+  it('limits documents and storage per project, and uploads per owner', async () => {
+    const owner = api.client();
+    await owner.signUp('limits-docs@example.com');
+    const projectId = (await owner.request('POST', '/v1/projects', { name: 'Docs' })).json.project.id;
+    const upload = async (name: string, content: string) => {
+      const form = new FormData();
+      form.append('file', new Blob([content]), name);
+      const res = await fetch(`${api.baseUrl}/v1/projects/${projectId}/documents`, {
+        method: 'POST',
+        headers: { cookie: owner.cookie, origin: owner.origin },
+        body: form,
+      });
+      return { status: res.status, json: (await res.json()) as any };
+    };
+    expect((await upload('a.txt', 'First document.')).status).toBe(202);
+    // Storage: 1 MB per project in this test.
+    const big = await upload('big.txt', 'x'.repeat(1024 * 1024));
+    expect(big.status).toBe(403);
+    expect(big.json.error.code).toBe('LIMIT_REACHED');
+    expect((await upload('b.txt', 'Second document.')).status).toBe(202);
+    // Documents: 2 per project. A new name is refused, but replacing an existing one is allowed.
+    const third = await upload('c.txt', 'Third document.');
+    expect(third.status).toBe(403);
+    expect(third.json.error.code).toBe('LIMIT_REACHED');
+    expect((await upload('a.txt', 'First document, version 2.')).status).toBe(202);
+    // Uploads: 6 per hour per owner (5 used above, including refused ones).
+    expect((await upload('b.txt', 'Second document, version 2.')).status).toBe(202);
+    const tooMany = await upload('a.txt', 'First document, version 3.');
+    expect(tooMany.status).toBe(429);
+    expect(tooMany.json.error.code).toBe('RATE_LIMITED');
+  });
+
+  it('refuses owner changes sent from another website', async () => {
+    const owner = api.client();
+    await owner.signUp('limits-origin@example.com');
+    const res = await owner.request(
+      'POST',
+      '/v1/projects',
+      { name: 'Forged' },
+      { origin: 'https://evil.example' },
+    );
+    expect(res.status).toBe(403);
+    expect(res.json.error.code).toBe('FORBIDDEN');
+    expect((await owner.request('GET', '/v1/projects')).json.projects).toHaveLength(0);
+  });
+
+  it('sends basic security headers', async () => {
+    const res = await fetch(`${api.baseUrl}/healthz`);
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
   });
 
   it('supports the test-only login', async () => {

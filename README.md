@@ -34,7 +34,7 @@ Run them yourself with `AI_PROVIDER=live pnpm eval:retrieval` and `AI_PROVIDER=l
 
 ## Quick start (no paid keys)
 
-You need **Node.js 24.15+**, **pnpm 12**, and **Docker** with the Compose plugin. Everything runs offline with fake AI models.
+You need **Node.js 24.15+**, **pnpm 12**, and **Docker** with the Compose plugin. Everything runs offline with fake AI models. If you do not have pnpm 12, run `corepack enable` once: Corepack comes with Node.js and installs the exact pnpm version this repository asks for.
 
 Measured from a fresh clone: about 3 minutes of setup plus a **one-time 10 to 20 minute build** of the parser image (it downloads its models, 4.4 GB). So the first run is closer to 20 minutes than 10; later runs start in seconds.
 

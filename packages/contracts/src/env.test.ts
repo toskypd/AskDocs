@@ -43,6 +43,14 @@ describe('parseServerEnv', () => {
     ).toEqual(['me@example.com', '@team.example']);
   });
 
+  it('requires ALLOWED_EMAILS whenever Google sign-in is set up, even outside production', () => {
+    const google = { ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' };
+    expect(() => parseServerEnv(google)).toThrow(/ALLOWED_EMAILS/);
+    expect(parseServerEnv({ ...google, ALLOWED_EMAILS: '@team.example' }).ALLOWED_EMAILS).toEqual([
+      '@team.example',
+    ]);
+  });
+
   it('matches allowed emails exactly or by whole domain, ignoring case', () => {
     const allowed = ['me@example.com', '@team.example'];
     expect(emailAllowed('ME@example.com', allowed)).toBe(true);

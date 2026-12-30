@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-import pytest
+import zipfile
 
+import pytest
+from reportlab.pdfgen import canvas
+
+from docs_ai import parsing
 from docs_ai.errors import ParseError
 from docs_ai.parsing import parse_file
 
@@ -69,3 +73,53 @@ def test_unsupported_extension(files):
     with pytest.raises(ParseError) as err:
         parse_file(str(files["txt"]), "virus.exe")
     assert err.value.status == 415
+
+
+def test_pdf_with_too_many_pages_is_refused_before_parsing(tmp_path, monkeypatch):
+    monkeypatch.setattr(parsing, "MAX_PAGES", 3)
+    path = tmp_path / "long.pdf"
+    c = canvas.Canvas(str(path))
+    for i in range(4):
+        c.drawString(72, 720, f"Page {i + 1}")
+        c.showPage()
+    c.save()
+    with pytest.raises(ParseError) as err:
+        parse_file(str(path), "long.pdf")
+    assert err.value.code == "TOO_MANY_PAGES"
+    assert err.value.status == 422
+    assert "3" in err.value.message
+
+
+def test_office_file_that_unpacks_too_large_is_refused(files, tmp_path, monkeypatch):
+    """A ZIP bomb: a few kilobytes on disk that would expand to far more than the limit in memory."""
+    monkeypatch.setattr(parsing, "MAX_UNPACKED_BYTES", 1_000_000)
+    bomb = tmp_path / "bomb.docx"
+    with zipfile.ZipFile(files["docx"]) as src, zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            dst.writestr(item, src.read(item.filename))
+        dst.writestr("word/media/padding.bin", b"\0" * 5_000_000)
+    assert bomb.stat().st_size < 200_000
+    with pytest.raises(ParseError) as err:
+        parse_file(str(bomb), "bomb.docx")
+    assert err.value.code == "FILE_TOO_COMPLEX"
+    assert err.value.status == 422
+
+
+def test_office_file_with_too_many_parts_or_slides_is_refused(files, monkeypatch):
+    monkeypatch.setattr(parsing, "MAX_ZIP_ENTRIES", 5)
+    with pytest.raises(ParseError) as err:
+        parse_file(str(files["pptx"]), "deck.pptx")
+    assert err.value.code == "FILE_TOO_COMPLEX"
+    monkeypatch.setattr(parsing, "MAX_ZIP_ENTRIES", 10_000)
+    monkeypatch.setattr(parsing, "MAX_PAGES", 0)
+    with pytest.raises(ParseError) as err:
+        parse_file(str(files["pptx"]), "deck.pptx")
+    assert err.value.code == "TOO_MANY_PAGES"
+
+
+def test_a_damaged_office_file_is_unreadable_not_a_crash(tmp_path):
+    path = tmp_path / "broken.docx"
+    path.write_bytes(b"PK\x03\x04 not really a zip")
+    with pytest.raises(ParseError) as err:
+        parse_file(str(path), "broken.docx")
+    assert err.value.code == "UNREADABLE_FILE"

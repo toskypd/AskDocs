@@ -40,6 +40,16 @@ This project is MIT licensed (see [LICENSE](LICENSE)). It depends on the softwar
 | torch (CPU build) | BSD-3-Clause | Docling layout and table models |
 | fastembed | Apache-2.0 | reranking |
 
+Some Python wheels bundle native libraries under other licences. They are shared libraries loaded at run time, used unmodified, and they are not part of this repository's source; they only end up in the `docs-ai` Docker image you build:
+
+| Library | Licence | Bundled by |
+| --- | --- | --- |
+| GEOS | LGPL-2.1 | shapely (Docling layout) |
+| FFmpeg (libavcodec, libavformat, libavutil) | LGPL-2.1+ | opencv-python-headless (RapidOCR) |
+| libgfortran, libquadmath | GPL-3.0 with GCC Runtime Library Exception | numpy, scipy, opencv-python-headless |
+
+If you redistribute a built image, keep the licence files that ship with each package (`*.dist-info/licenses/` inside the image) and say where the library sources can be found (each licence file names it).
+
 ## AI models
 
 | Model | Licence | Used for |

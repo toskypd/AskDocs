@@ -13,7 +13,7 @@ import type { Redis } from 'ioredis';
 import type { Auth } from './auth.ts';
 import type { Logger } from './logger.ts';
 import { errorHandler, notFound } from './middleware/errors.ts';
-import { requireOwner } from './middleware/owner.ts';
+import { requireOwner, sameOriginWrites } from './middleware/owner.ts';
 import { requestContext } from './middleware/request.ts';
 import { chatRoutes, ownerChatRoutes } from './routes/chat.ts';
 import { documentRoutes } from './routes/documents.ts';
@@ -43,6 +43,13 @@ export function createApp(deps: AppDeps): Express {
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback, linklocal, uniquelocal');
   app.use(requestContext(deps.logger, deps.metrics));
+  // Basic hardening for every response; nothing the API serves is meant to be framed or sniffed.
+  app.use((_req, res, next) => {
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.setHeader('x-frame-options', 'DENY');
+    res.setHeader('referrer-policy', 'no-referrer');
+    next();
+  });
 
   // Prometheus metrics, only when METRICS_TOKEN is set, and only with that token.
   app.get('/metrics', (req, res) => {
@@ -92,7 +99,7 @@ export function createApp(deps: AppDeps): Express {
     app.use('/v1/test-login', testLoginRoutes(deps));
   }
 
-  const owner = requireOwner(deps.auth, deps.env.ALLOWED_EMAILS);
+  const owner = [sameOriginWrites(deps.env.APP_URL), requireOwner(deps.auth, deps.env.ALLOWED_EMAILS)];
   app.use('/v1/projects/:id/documents', owner, documentRoutes(deps));
   app.use('/v1/projects/:id', owner, ownerChatRoutes(deps));
   app.use('/v1/projects', owner, projectRoutes(deps));

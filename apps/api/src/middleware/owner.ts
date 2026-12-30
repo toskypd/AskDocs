@@ -23,6 +23,22 @@ export function requireOwner(auth: Pick<Auth, 'api'>, allowedEmails: string[]): 
   };
 }
 
+/**
+ * Owner writes must come from the admin panel's own origin. Browsers send Origin on every cross-site POST, PATCH
+ * and DELETE, so a page on another site (or a sibling subdomain, which SameSite cookies do not stop) cannot make a
+ * signed-in owner's browser upload, delete or change anything. Requests without Origin come from non-browser
+ * clients, which cannot use the owner's cookie.
+ */
+export function sameOriginWrites(appUrl: string): RequestHandler {
+  const allowed = new URL(appUrl).origin;
+  return (req, _res, next) => {
+    const origin = req.get('origin');
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin !== undefined && origin !== allowed)
+      throw new AppError('FORBIDDEN', 'This request must come from the admin panel.');
+    next();
+  };
+}
+
 export function ownerOf(locals: Record<string, unknown>): Owner {
   const owner = locals.owner as Owner | undefined;
   if (!owner) throw new AppError('UNAUTHENTICATED', 'Sign in first.');
