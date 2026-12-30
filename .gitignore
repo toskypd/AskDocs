@@ -18,3 +18,15 @@ playwright-report/
 apps/web/next-env.d.ts
 # Database dumps written by the backup commands in docs/DEPLOYMENT.md (they contain every user's data).
 backups/
+# Other Python virtual environments, build output, local databases, uploads and logs
+venv/
+env/
+build/
+out/
+uploads/
+*.db
+*.sqlite
+*.sqlite3
+dump.rdb
+logs/
+.DS_Store
