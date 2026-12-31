@@ -1,7 +1,7 @@
 // Retrieval quality: right source in top 6, mean reciprocal rank and time, for three setups on the
 // same questions. Also suggests MIN_RERANK_SCORE from the score gap between answerable and
 // not-in-docs questions. Usage: node --env-file=.env evals/run-retrieval.ts [--split tune|holdout|all]
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { retrieve } from '@askdocs/api/retrieve';
 import { buildRewritePrompt, CHAT_SETTINGS } from '@askdocs/core';
@@ -115,6 +115,8 @@ const lines = [
   ).map((m) => `- ${m}`),
 ];
 console.log(lines.join('\n'));
+// results/ is ignored by git, so a fresh clone does not have it.
+await mkdir(join(ROOT, 'results'), { recursive: true });
 await writeFile(
   join(ROOT, `results/retrieval-${split}-${s.ai.provider}.json`),
   JSON.stringify({ split, rows, scores, suggested, rewritten }, null, 2),

@@ -2,7 +2,7 @@
 // resisted. Runs the real chat pipeline; a judge model checks support.
 // Usage: node --env-file=.env evals/run-answers.ts [--split tune|holdout|all]
 import { randomUUID } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { answerQuestion, reserveQuestion } from '@askdocs/api/service';
 import type { StreamEvent } from '@askdocs/contracts';
@@ -185,6 +185,8 @@ const tokens = await s.db.usageRecord.aggregate({
 console.log(
   `\nTokens recorded for eval questions so far (all runs): input ${tokens._sum.inputTokens}, output ${tokens._sum.outputTokens}.`,
 );
+// results/ is ignored by git, so a fresh clone does not have it.
+await mkdir(join(ROOT, 'results'), { recursive: true });
 await writeFile(
   join(ROOT, `results/answers-${split}-${s.ai.provider}.json`),
   JSON.stringify(results, null, 2),
