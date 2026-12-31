@@ -14,7 +14,7 @@ import type { Auth } from './auth.ts';
 import type { Logger } from './logger.ts';
 import { errorHandler, notFound } from './middleware/errors.ts';
 import { requireOwner, sameOriginWrites } from './middleware/owner.ts';
-import { requestContext } from './middleware/request.ts';
+import { mountedAt, requestContext } from './middleware/request.ts';
 import { chatRoutes, ownerChatRoutes } from './routes/chat.ts';
 import { documentRoutes } from './routes/documents.ts';
 import { healthRoutes } from './routes/health.ts';
@@ -82,7 +82,7 @@ export function createApp(deps: AppDeps): Express {
   app.all('/api/auth/*splat', toNodeHandler(deps.auth));
 
   // Chat routes accept requests from allowed websites (CORS), so they get their own preflight handling.
-  app.use('/v1', express.json({ limit: '32kb' }), chatRoutes(deps));
+  app.use('/v1', mountedAt('/v1'), express.json({ limit: '32kb' }), chatRoutes(deps));
   app.use(express.json({ limit: '100kb' }));
 
   // Lets the sign-in page show only the methods that are turned on.
@@ -96,13 +96,13 @@ export function createApp(deps: AppDeps): Express {
   });
 
   if (deps.env.E2E_TEST_LOGIN && deps.env.NODE_ENV !== 'production') {
-    app.use('/v1/test-login', testLoginRoutes(deps));
+    app.use('/v1/test-login', mountedAt('/v1/test-login'), testLoginRoutes(deps));
   }
 
   const owner = [sameOriginWrites(deps.env.APP_URL), requireOwner(deps.auth, deps.env.ALLOWED_EMAILS)];
-  app.use('/v1/projects/:id/documents', owner, documentRoutes(deps));
-  app.use('/v1/projects/:id', owner, ownerChatRoutes(deps));
-  app.use('/v1/projects', owner, projectRoutes(deps));
+  app.use('/v1/projects/:id/documents', mountedAt('/v1/projects/:id/documents'), owner, documentRoutes(deps));
+  app.use('/v1/projects/:id', mountedAt('/v1/projects/:id'), owner, ownerChatRoutes(deps));
+  app.use('/v1/projects', mountedAt('/v1/projects'), owner, projectRoutes(deps));
 
   app.use(notFound);
   app.use(errorHandler);

@@ -175,6 +175,28 @@ describe('chat API', () => {
     expect(json.sources).toHaveLength(1);
   });
 
+  it('labels HTTP metrics by route template, and anything unrouted as "unmatched"', async () => {
+    const owner = stack.owner;
+    expect((await owner.request('GET', `/v1/projects/${projectA}/documents`)).status).toBe(200);
+    expect((await owner.request('GET', `/v1/projects/${projectA}`)).status).toBe(200);
+    expect((await owner.request('GET', `/v1/projects/${projectA}/no-such-page`)).status).toBe(404);
+    expect((await fetch(`${stack.baseUrl}/wp-login.php`)).status).toBe(404);
+    expect((await fetch(`${stack.baseUrl}/.env?x=1`)).status).toBe(404);
+    const routes = stack.deps.metrics.registry
+      .render()
+      .split('\n')
+      .filter((l) => l.startsWith('askdocs_http_requests_total{'))
+      .map((l) => /route="([^"]*)"/.exec(l)?.[1]);
+    expect(routes).toContain('/v1/projects/:id/documents');
+    expect(routes).toContain('/v1/projects/:id');
+    expect(routes).toContain('/v1/chat');
+    expect(routes).toContain('unmatched');
+    // Only templates: no ids, no made-up paths, so a scanner cannot create new series.
+    for (const route of routes) expect(route === 'unmatched' || /^\/[\w/:*-]*$/.test(route ?? '')).toBe(true);
+    expect(routes.join(' ')).not.toMatch(/wp-login|\.env|no-such-page/);
+    expect(routes.join(' ')).not.toContain(projectA);
+  });
+
   it('falls back to a backup model when the main one fails before the first word', async () => {
     stack.deps.ai.chatModels = [
       { id: 'broken', model: failingModel() },
