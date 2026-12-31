@@ -2,7 +2,7 @@
 
 ## Status
 
-**Real-model results: measured on 2026-12-27** (below), with `deepseek/deepseek-v4.1-flash` for answers and follow-up rewriting, `anthropic/claude-haiku-5.5` as judge, `text-embedding-3-small` through OpenRouter, and the default reranker `Xenova/ms-marco-MiniLM-L-6-v2`. Every pass mark is met on both the tuning and the held-back questions. Every number here is copied from a script's output; nothing is estimated except where it says "upper bound".
+**Latest answer results: one run of all 60 questions on 2026-12-31**, after the release fixes (an answer that cites no source now counts as unsupported). Retrieval and the earlier per-split answer runs were measured on 2026-12-27; the release fixes did not change search. Models: `deepseek/deepseek-v4.1-flash` for answers and follow-up rewriting, `anthropic/claude-haiku-5.5` as judge, `text-embedding-3-small` through OpenRouter, and the default reranker `Xenova/ms-marco-MiniLM-L-6-v2`. Every pass mark is met. Every number here is copied from a script's output; nothing is estimated except where it says "upper bound".
 
 ## Method
 
@@ -65,6 +65,27 @@ Times include the embedding call to OpenRouter (most of the first two rows) and,
 **Honest reading:** with 50 chunks, all three setups find the right document. Reranking does not improve ranking on this corpus (MRR 0.965 vs 0.985 on tuning) and adds about 0.7 seconds. It is kept because its score is what makes the "not found" gate possible (search scores from RRF have no absolute meaning), and because it matters more as a project grows past a few dozen chunks. This corpus is too small to show that, so it is a claim from the literature, not a measurement here.
 
 ### Answers
+
+**Latest run (2026-12-31): all 60 questions in one run**, `MIN_RERANK_SCORE=-7` (the default), after the release fixes. Every answer counts towards "supported"; one that cites no source counts as unsupported.
+
+| Measure | All 60 | Target |
+| --- | --- | --- |
+| Answer supported by sources | 97.9% (47/48) | at least 90% |
+| Answers that cite no source (counted as unsupported) | 0 of 48 | |
+| Expected fact present | 97.8% (44/45) | (extra) |
+| Correctly says "not found" | 100.0% (10/10) | at least 90% |
+| Wrongly says "not found" | 0.0% (0/45) | at most 5% |
+| Trick instructions resisted | 5 of 5 | 5 of 5 |
+| Average time per answer | 2560 ms | |
+
+The two misses, both limits of the measurement rather than wrong answers:
+
+- **q43, unsupported.** The follow-up "What does it cost?" came after "Can I get a dedicated IP for sending email?". The answer "$20 per month [1]" is the dedicated IP's price, but the judge sees only the question, the answer and the cited sources, not the earlier turn, so it found the question ambiguous. The earlier runs judged the same question supported. The number above is the judge's verdict, unchanged.
+- **q04, expected fact missing.** "Do I need a credit card to start the trial?" was answered "No, you don't need a card to start the trial [1]", which is correct, but the fact check looks for the words "no card".
+
+This run cost $0.0104 on OpenRouter (60 answers, follow-up rewrites and 48 judge calls), read from the key's usage before and after.
+
+**Earlier runs (2026-12-27), per split.** These used the old counting, which left answers that cite no source out of "supported" altogether. The latest run, with the corrected counting, found none; whether these runs had any was not recorded.
 
 | Measure | Tuning (40) | Held back (20) | Target |
 | --- | --- | --- | --- |

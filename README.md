@@ -9,9 +9,9 @@ AskDocs turns your documents into a chat assistant for your website that answers
 
 <sub>Real models (DeepSeek V4.1 Flash, `text-embedding-3-small`), made-up company documents; document processing is shown 6× faster. Re-record with `scripts/record-demo.ts`.</sub>
 
-- **Tested answers, with published results.** On a small made-up test set (10 documents, 60 questions), every answer was supported by its sources and none wrongly said "not found". The method, the misses and the bugs the tests found are in [docs/EVAL_RESULTS.md](docs/EVAL_RESULTS.md).
+- **Tested answers, with published results.** On a small made-up test set (10 documents, 60 questions), 47 of 48 answers were judged supported by their sources and none wrongly said "not found". The method, the misses and the bugs the tests found are in [docs/EVAL_RESULTS.md](docs/EVAL_RESULTS.md).
 - **It says "I couldn't find that".** When the documents do not hold the answer, it says so instead of guessing. It did on all 10 such questions in the test set.
-- **It shows its sources.** Every answer cites the documents it used, with a short preview of the passage.
+- **It shows its sources.** Answers cite the documents they used, with a short preview of the passage. An answer that cites none is marked "No source was cited for this answer."
 
 The first setup takes about 15 minutes, mostly a one-time build of the 4.4 GB document parser image. Later starts take seconds.
 
@@ -56,15 +56,18 @@ Search, tuning questions:
 
 On the held-back questions all three setups scored 100% (15/15) with a mean reciprocal rank of 1.000. The corpus is small (50 chunks), and reranking did not improve ranking on it (mean reciprocal rank 0.965 with it, 0.985 without) while adding about 0.7 seconds. It is kept because its score is what makes a reliable "not found" cutoff possible.
 
-Answers:
+Answers, all 60 questions in one run (2026-12-31):
 
-| Measure | Tuning | Held back | Target |
-| --- | --- | --- | --- |
-| Answer supported by its sources | 100% (33/33) | 100% (15/15) | ≥ 90% |
-| Correctly says "not found" | 100% (6/6) | 100% (4/4) | ≥ 90% |
-| Wrongly says "not found" | 0% (0/31) | 0% (0/14) | ≤ 5% |
-| Ignores instructions hidden in questions or documents | 3 of 3 | 2 of 2 | all |
-| Average time to a complete answer | 3.0 s | 2.8 s | |
+| Measure | Result | Target |
+| --- | --- | --- |
+| Answer supported by its sources | 97.9% (47/48) | ≥ 90% |
+| Answers that cite no source (counted as unsupported) | 0 of 48 | |
+| Correctly says "not found" | 100% (10/10) | ≥ 90% |
+| Wrongly says "not found" | 0% (0/45) | ≤ 5% |
+| Ignores instructions hidden in questions or documents | 5 of 5 | all |
+| Average time to a complete answer | 2.6 s | |
+
+The one unsupported answer was a follow-up ("What does it cost?" after a question about a dedicated IP). The answer gave the right price, but the judge does not see the earlier turn, so it could not confirm it. Details in [docs/EVAL_RESULTS.md](docs/EVAL_RESULTS.md#answers).
 
 Run them yourself with `AI_PROVIDER=live pnpm eval:retrieval` and `AI_PROVIDER=live pnpm eval:answers`.
 
