@@ -14,6 +14,8 @@ export interface PipelineDeps {
   search: SearchIndex;
   logger: Logger;
   metrics?: AppMetrics | undefined;
+  /** Time limits in milliseconds; the defaults suit production. */
+  timeouts?: { parseMs?: number; embedBatchMs?: number } | undefined;
 }
 
 /** A failure that retrying cannot fix (locked or broken file, no text). Shown to the owner as-is. */
@@ -73,7 +75,9 @@ export async function processDocument(
     const file = await storage.get(storageKeys.document(job.projectId, doc.id, job.version));
     let parsed: Awaited<ReturnType<DocsAiClient['parse']>>;
     try {
-      parsed = await docsAi.parse(file, doc.filename, { signal: withTimeout(signal, PARSE_TIMEOUT_MS) });
+      parsed = await docsAi.parse(file, doc.filename, {
+        signal: withTimeout(signal, deps.timeouts?.parseMs ?? PARSE_TIMEOUT_MS),
+      });
     } catch (err) {
       if (err instanceof DocsAiError && err.permanent) throw new PermanentError(err.code, err.message);
       throw err;
@@ -102,7 +106,11 @@ export async function processDocument(
     const vectors: number[][] = [];
     for (let i = 0; i < texts.length; i += EMBED_BATCH) {
       const batch = texts.slice(i, i + EMBED_BATCH);
-      const { embeddings } = await embedTexts(ai, batch, withTimeout(signal, EMBED_BATCH_TIMEOUT_MS));
+      const { embeddings } = await embedTexts(
+        ai,
+        batch,
+        withTimeout(signal, deps.timeouts?.embedBatchMs ?? EMBED_BATCH_TIMEOUT_MS),
+      );
       vectors.push(...embeddings);
     }
 

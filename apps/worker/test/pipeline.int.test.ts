@@ -5,6 +5,7 @@ import { documentJobId } from '@askdocs/contracts';
 import { chunkId } from '@askdocs/core';
 import { documentRepo } from '@askdocs/db';
 import { storageKeys } from '@askdocs/storage';
+import { MockEmbeddingModelV4 } from 'ai/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { processDocument } from '../src/pipeline.ts';
 import { startStack } from './stack.ts';
@@ -141,6 +142,37 @@ describe('document processing', () => {
     const up = await stack.upload(projectId, 'flaky.md', 'Recovered text.');
     await stack.waitFor(projectId, up.json.document.id, ['ready'], 60_000);
   });
+
+  it('a hung embedding call times out instead of blocking the job', async () => {
+    const projectId = await stack.createProject();
+    const up = await stack.upload(projectId, 'hang.md', handbook(30));
+    const doc = await stack.waitFor(projectId, up.json.document.id, ['ready']);
+    await stack.deps.db.document.update({ where: { id: doc.id }, data: { status: 'queued' } });
+    let aborted = false;
+    // Never answers; gives up only when its signal is aborted.
+    const hanging = new MockEmbeddingModelV4({
+      doEmbed: ({ abortSignal }) =>
+        new Promise((_, reject) =>
+          abortSignal?.addEventListener('abort', () => {
+            aborted = true;
+            reject(abortSignal.reason);
+          }),
+        ),
+    });
+    const ai = {
+      ...stack.pipelineDeps.ai,
+      embedding: { ...stack.pipelineDeps.ai.embedding, model: hanging },
+    };
+    const started = performance.now();
+    await expect(
+      processDocument(
+        { ...stack.pipelineDeps, ai, timeouts: { parseMs: 60_000, embedBatchMs: 300 } },
+        { projectId, documentId: doc.id, version: 1 },
+      ),
+    ).rejects.toThrow();
+    expect(aborted).toBe(true);
+    expect(performance.now() - started).toBeLessThan(5_000);
+  }, 20_000);
 
   it('the sweeper queues a document saved without a job', async () => {
     const projectId = await stack.createProject();
