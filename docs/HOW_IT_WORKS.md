@@ -1,6 +1,6 @@
 # How it works
 
-A plain-English tour of the system, written phase by phase. Each section says what the part does and why it is built that way.
+A plain-English tour of the system, written phase by phase. The project was built in nine phases (0 to 8); each one ended with its tests passing before the next began. Each section says what the part does and why it is built that way.
 
 ## Phase 0: proving the risky parts
 

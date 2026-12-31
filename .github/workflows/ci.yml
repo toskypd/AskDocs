@@ -20,6 +20,8 @@ env:
 jobs:
   secret-scan:
     runs-on: ubuntu-24.04
+    # Jobs take under 4 minutes; stop a stuck one instead of letting it run for hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
@@ -30,6 +32,8 @@ jobs:
 
   check:
     runs-on: ubuntu-24.04
+    # Jobs take under 4 minutes; stop a stuck one instead of letting it run for hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -49,6 +53,8 @@ jobs:
 
   python:
     runs-on: ubuntu-24.04
+    # Jobs take under 4 minutes; stop a stuck one instead of letting it run for hours.
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: services/docs-ai
@@ -63,6 +69,8 @@ jobs:
 
   integration:
     runs-on: ubuntu-24.04
+    # Jobs take under 4 minutes; stop a stuck one instead of letting it run for hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -76,6 +84,8 @@ jobs:
 
   e2e:
     runs-on: ubuntu-24.04
+    # Jobs take under 4 minutes; stop a stuck one instead of letting it run for hours.
+    timeout-minutes: 20
     env:
       APP_URL: http://localhost:3000
       API_URL: http://localhost:4000

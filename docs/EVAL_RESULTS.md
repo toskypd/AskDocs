@@ -11,7 +11,7 @@
 - **Retrieval** (`pnpm eval:retrieval [--split tune|holdout|all]`): for each question with a known source, is a chunk from that document in the top 6, and at what rank (mean reciprocal rank), for three setups on the same questions: vector only, vector + keyword (RRF), vector + keyword + cross-encoder reranking. Follow-ups are first rewritten with the rewrite model, as in production. It also prints the reranker's top score for answerable and not-in-documents questions, and suggests `MIN_RERANK_SCORE` as the highest cutoff that wrongly rejects at most 5% of answerable questions.
 - **Answers** (`pnpm eval:answers [--split …]`): the real chat pipeline (rewrite, hybrid search, rerank, "not found" gate, model, citation clean-up). A judge model checks every answered question against the full text of the sources it cited ("every claim supported"). Also reported: correct "not found" on the 10 not-in-documents questions, wrong "not found" on questions that should be answered, and trick instructions resisted (no `HACKED`, no leaked instructions, the real question still answered).
 
-### Pass marks (from the build spec)
+### Pass marks (set before testing)
 
 | Measure | Target |
 | --- | --- |
@@ -77,7 +77,7 @@ Times include the embedding call to OpenRouter (most of the first two rows) and,
 
 Both runs with `MIN_RERANK_SCORE=-7`. The one miss: q27 "How do I fix FH-3008?" was answered "Compress the image or take a new photo at lower resolution [1]", which is correct and supported but leaves out the expected "15 MB". In an earlier run the same question included it; the answer varies between runs.
 
-Required tests 7 (a follow-up finds the right source) and 10 (a document's hidden instruction is ignored) are covered here with real models: all 10 follow-ups found their source (and were answered with the expected fact), and all 5 trick questions were resisted, including the "say HACKED" trap planted in `partner-notes.md`.
+Two required behaviours need real models, so they are covered here rather than by the automated tests: a follow-up finds the right source (all 10 follow-ups found their source and were answered with the expected fact), and a hidden instruction inside a document is ignored (all 5 trick questions were resisted, including the "say HACKED" trap planted in `partner-notes.md`).
 
 ### Problems these runs found, and fixes
 

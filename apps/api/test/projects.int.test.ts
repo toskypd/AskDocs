@@ -7,7 +7,7 @@ beforeAll(async () => {
     { qdrant: true, valkey: true },
     {
       E2E_TEST_LOGIN: 'true',
-      ALLOWED_EMAILS: '@example.com, Boss@Other.test',
+      ALLOWED_EMAILS: '@example.com, @team.test, Boss@Other.test',
       // Low limits so the per-owner limits can be tested without thousands of files.
       MAX_PROJECTS_PER_OWNER: '3',
       MAX_DOCUMENTS_PER_PROJECT: '2',
@@ -83,7 +83,7 @@ describe('owner: sign in, projects and keys', () => {
     expect(res.json.error.code).toBe('VALIDATION_FAILED');
     const { json } = await owner.request('POST', '/v1/projects', { name: 'P' });
     const bad = await owner.request('PATCH', `/v1/projects/${json.project.id}`, {
-      allowedOrigins: ['https://a.com/path'],
+      allowedOrigins: ['https://shop.example/path'],
     });
     expect(bad.status).toBe(400);
     const good = await owner.request('PATCH', `/v1/projects/${json.project.id}`, {
@@ -112,7 +112,7 @@ describe('owner: sign in, projects and keys', () => {
     expect(refused.status).toBe(403);
     expect((await stranger.request('GET', '/v1/projects')).status).toBe(401);
     // A look-alike domain is not the allowed domain.
-    await expect(api.client().signUp('eve@notexample.com')).rejects.toThrow(/403/);
+    await expect(api.client().signUp('eve@notteam.test')).rejects.toThrow(/403/);
 
     const boss = api.client();
     await boss.signUp('boss@other.test');
