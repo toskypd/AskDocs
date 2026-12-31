@@ -28,7 +28,8 @@ export default defineConfig({
     {
       command: 'node --env-file-if-exists=.env apps/api/src/server.ts',
       url: `http://localhost:${API_PORT}/healthz`,
-      env,
+      // The API listens on PORT; take it from API_URL so a changed API port works here too.
+      env: { ...env, PORT: API_PORT },
       reuseExistingServer: !process.env.CI,
     },
     {

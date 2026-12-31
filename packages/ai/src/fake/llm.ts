@@ -37,7 +37,22 @@ export function fakeAnswer(prompt: string): string {
   const first = /<source number="1"[^>]*>([\s\S]*?)<\/source>/.exec(prompt)?.[1] ?? '';
   const content = /^Content: ([\s\S]*)$/m.exec(first)?.[1] ?? first;
   if (!content.trim()) return 'NO_ANSWER';
-  const text = content.trim().replace(/\s+/g, ' ');
+  // Table rows read "Team · $39;" (as in source previews), not raw Markdown pipes and divider rows.
+  const text = content
+    .trim()
+    .split('\n')
+    .filter((line) => !(line.includes('|') && /^\|?[\s:|-]*-[\s:|-]*\|?$/.test(line.trim())))
+    .map((line) =>
+      line.trim().startsWith('|')
+        ? `${line
+            .trim()
+            .replace(/^\|\s*|\s*\|$/g, '')
+            .split(/\s*\|\s*/)
+            .join(' · ')};`
+        : line,
+    )
+    .join(' ')
+    .replace(/\s+/g, ' ');
   const sentences = text.match(/[^.!?]+[.!?]+/g) ?? [text];
   let answer = '';
   for (const s of sentences) {

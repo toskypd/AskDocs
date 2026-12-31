@@ -50,6 +50,21 @@ describe('fake chat model', () => {
     expect(await result.text).toBe('Refunds take 30 days. Contact billing. [1]');
   });
 
+  it('reads a Markdown table as plain text, not pipes and divider rows', () => {
+    const prompt = [
+      '<source number="1" document="p.pdf">',
+      '[1]',
+      'Source: p.pdf',
+      'Content: | Plan | Price |',
+      '|------|-------|',
+      '| Team | $39 |',
+      '</source>',
+    ].join('\n');
+    const answer = fakeAnswer(prompt);
+    expect(answer).toBe('Plan · Price; Team · $39; [1]');
+    expect(answer).not.toContain('|');
+  });
+
   it('answers from the content only, never the source name or section path', () => {
     const prompt = [
       '<source number="1" document="site.md">',
