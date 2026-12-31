@@ -175,6 +175,35 @@ describe('chat API', () => {
     expect(json.sources).toHaveLength(1);
   });
 
+  it('flags an answer that cites no source as uncited, keeps its text, and counts it', async () => {
+    stack.deps.ai.chatModels = [{ id: 'no-cite', model: textModel(['Refunds take', ' 30 days.']) }];
+    const events = await readSse(await ask(skA, 'How long do Pro plan refunds take?'));
+    expect(answerText(events)).toBe('Refunds take 30 days.');
+    expect(events.find((e) => e.event === 'sources')?.data.sources).toEqual([]);
+    expect(events.at(-1)).toEqual({ event: 'done', data: { answerable: true, uncited: true } });
+    const { json } = await askJson(skA, 'How long do Pro plan refunds take?');
+    expect(json).toMatchObject({
+      answer: 'Refunds take 30 days.',
+      answerable: true,
+      uncited: true,
+      sources: [],
+    });
+    expect(stack.deps.metrics.registry.render()).toMatch(/askdocs_chat_answers_total\{outcome="uncited"\} 2/);
+  });
+
+  it('never flags greetings, thanks, "not found" or cited answers as uncited', async () => {
+    for (const question of ['hi!', 'thanks!']) {
+      const events = await readSse(await ask(skA, question));
+      expect(events.at(-1)).toEqual({ event: 'done', data: { answerable: true } });
+    }
+    const notFound = await readSse(await ask(skA, 'Do you sell submarines?'));
+    expect(notFound.at(-1)).toEqual({ event: 'done', data: { answerable: false } });
+    const cited = await readSse(await ask(skA, 'How long do Pro plan refunds take?'));
+    expect(cited.at(-1)).toEqual({ event: 'done', data: { answerable: true } });
+    const { json } = await askJson(skA, 'How long do Pro plan refunds take?');
+    expect(json).not.toHaveProperty('uncited');
+  });
+
   it('labels HTTP metrics by route template, and anything unrouted as "unmatched"', async () => {
     const owner = stack.owner;
     expect((await owner.request('GET', `/v1/projects/${projectA}/documents`)).status).toBe(200);

@@ -13,7 +13,8 @@ export type ChatEvent =
   | { type: 'start'; conversationId: string; messageId: string }
   | { type: 'delta'; text: string }
   | { type: 'sources'; sources: Source[] }
-  | { type: 'done'; answerable: boolean };
+  /** `uncited` is true only when the answer cites no source. */
+  | { type: 'done'; answerable: boolean; uncited?: true };
 
 export interface Answer {
   conversationId: string;
@@ -21,6 +22,8 @@ export interface Answer {
   answer: string;
   sources: Source[];
   answerable: boolean;
+  /** True when the answer cites no source; it may not come from your documents. */
+  uncited?: true;
 }
 
 export interface AskOptions {
@@ -106,7 +109,10 @@ export class AskDocs {
         answer.messageId = event.messageId;
       } else if (event.type === 'delta') answer.answer += event.text;
       else if (event.type === 'sources') answer.sources = event.sources;
-      else if (event.type === 'done') answer.answerable = event.answerable;
+      else if (event.type === 'done') {
+        answer.answerable = event.answerable;
+        if (event.uncited) answer.uncited = true;
+      }
     }
     return answer;
   }

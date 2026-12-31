@@ -72,12 +72,14 @@ async function handleAsk(
       return;
     }
     const start = collected.start as Extract<StreamEvent, { type: 'start' }>;
+    const done = collected.done as Extract<StreamEvent, { type: 'done' }> | undefined;
     res.json({
       conversationId: start.conversationId,
       messageId: start.messageId,
       answer: collected.text,
       sources: collected.sources,
-      answerable: (collected.done as Extract<StreamEvent, { type: 'done' }>)?.answerable ?? false,
+      answerable: done?.answerable ?? false,
+      ...(done?.uncited && { uncited: true }),
     });
     return;
   }

@@ -85,7 +85,7 @@ It signs in, creates a project, uploads a file, waits until it is ready, asks a 
 ## Logs and metrics
 
 - Logs are JSON on standard output: `docker compose -f docker-compose.prod.yml logs -f api worker`. Every API log line carries `requestId`; it is also returned in the `X-Request-Id` header and in every error body, so a user's error report can be matched to a log line. Keys, cookies, questions and document text are not logged at the normal level.
-- With `METRICS_TOKEN` set, `GET /metrics` on the API (`Authorization: Bearer <token>`) and on the worker's port 4091 return Prometheus text: requests by route and status, answers by outcome (answered, not found, failed, cancelled), time per step, tokens per model, document jobs and time per processing step. The "not found" rate is `askdocs_chat_answers_total{outcome="not_found"}` divided by all answers.
+- With `METRICS_TOKEN` set, `GET /metrics` on the API (`Authorization: Bearer <token>`) and on the worker's port 4091 return Prometheus text: requests by route template and status (anything that matched no route is counted as `unmatched`, so scanners cannot add series), answers by outcome (answered, uncited, not found, small talk, failed, cancelled), time per step, tokens per model, document jobs and time per processing step. The "not found" rate is `askdocs_chat_answers_total{outcome="not_found"}` divided by all answers. `outcome="uncited"` counts answers the model wrote without citing any source; a rising count is worth a look.
 
 ## Backups
 

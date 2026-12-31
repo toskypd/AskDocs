@@ -44,6 +44,23 @@ describe('AskDocs', () => {
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe('Bearer sk_live_test');
   });
 
+  it('passes on that an answer cites no source', async () => {
+    const client = new AskDocs({
+      apiKey: 'sk_live_test',
+      fetch: async () =>
+        sseResponse([
+          'event: start\ndata: {"conversationId":"c1","messageId":"m1"}\n\n',
+          'event: delta\ndata: {"text":"Refunds take 30 days."}\n\nevent: sources\ndata: {"sources":[]}\n\n',
+          'event: done\ndata: {"answerable":true,"uncited":true}\n\n',
+        ]),
+    });
+    expect(await client.ask('q')).toMatchObject({
+      answer: 'Refunds take 30 days.',
+      sources: [],
+      uncited: true,
+    });
+  });
+
   it('retries 5xx before the response starts, reusing the same request id', async () => {
     const ids: string[] = [];
     let n = 0;

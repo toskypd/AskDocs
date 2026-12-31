@@ -129,6 +129,33 @@ test('test 11: HTML or script in an answer is shown as text', async ({ page }) =
   expect(injected).toBe(0);
 });
 
+test('visitor: the widget notes an answer that cites no source', async ({ page }) => {
+  const body = [
+    ['start', { conversationId: 'c-test', messageId: 'm-test' }],
+    ['delta', { text: 'Refunds take 30 days.' }],
+    ['sources', { sources: [] }],
+    ['done', { answerable: true, uncited: true }],
+  ]
+    .map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+    .join('');
+  await page.route('**/v1/chat', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({
+          status: 200,
+          contentType: 'text/event-stream',
+          headers: { 'access-control-allow-origin': SITE },
+          body,
+        })
+      : route.continue(),
+  );
+  await page.goto(`${SITE}/?host=${encodeURIComponent(APP_URL)}&key=${pk}`);
+  await page.getByRole('button', { name: /Open chat/ }).click();
+  const answer = await ask(page, 'How long are refunds available?');
+  await expect(answer).toContainText('Refunds take 30 days.');
+  await expect(answer.getByTestId('widget-uncited')).toHaveText('No source was cited for this answer.');
+  await expect(answer.getByTestId('widget-sources')).toHaveCount(0);
+});
+
 test('visitor: full screen on phones, Escape closes @phone', async ({ page }) => {
   await page.goto(`${SITE}/?host=${encodeURIComponent(APP_URL)}&key=${pk}`);
   await page.getByRole('button', { name: /Open chat/ }).click();

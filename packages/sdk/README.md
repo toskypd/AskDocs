@@ -28,4 +28,4 @@ await client.ask('And for annual plans?', { conversationId: answer.conversationI
 - Errors are `AskDocsError` with `code` (for example `QUOTA_EXCEEDED`, `RATE_LIMITED`, `INVALID_API_KEY`), `status` and `requestId`.
 - Network errors and `429`/`5xx` answers are retried (twice by default) **only before the answer starts**, with the same request id, so a retry is never charged twice.
 
-Events from `stream()`: `start` (`conversationId`, `messageId`), `delta` (`text`), `sources` (`sources`: `{ number, document, page, snippet }[]`, only those cited), `done` (`answerable`).
+Events from `stream()`: `start` (`conversationId`, `messageId`), `delta` (`text`), `sources` (`sources`: `{ number, document, page, snippet }[]`, only those cited), `done` (`answerable`, and `uncited: true` when the answer cites no source). `ask()` returns the same fields; show a note when `uncited` is set, because no source backs that answer.

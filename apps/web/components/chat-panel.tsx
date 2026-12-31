@@ -18,6 +18,7 @@ interface Turn {
   sources: Source[];
   status: 'streaming' | 'done' | 'error' | 'stopped';
   answerable?: boolean;
+  uncited?: boolean;
   error?: string;
 }
 
@@ -70,7 +71,13 @@ export function ChatPanel({
         if (msg.event === 'start') conversationId.current = data.conversationId;
         else if (msg.event === 'delta') update((t) => ({ ...t, answer: t.answer + data.text }));
         else if (msg.event === 'sources') update((t) => ({ ...t, sources: data.sources }));
-        else if (msg.event === 'done') update((t) => ({ ...t, status: 'done', answerable: data.answerable }));
+        else if (msg.event === 'done')
+          update((t) => ({
+            ...t,
+            status: 'done',
+            answerable: data.answerable,
+            uncited: data.uncited === true,
+          }));
         else if (msg.event === 'error') update((t) => ({ ...t, status: 'error', error: data.message }));
       }
       // The stream closed without "done" or "error" (for example a dropped connection).
@@ -129,6 +136,11 @@ export function ChatPanel({
               {t.answerable === false && (
                 <p className="text-xs text-amber-700">
                   Not found in your documents. This question will appear under Unanswered.
+                </p>
+              )}
+              {t.uncited && (
+                <p className="text-xs text-amber-700" data-testid="uncited">
+                  No source was cited for this answer.
                 </p>
               )}
               {t.sources.length > 0 && (

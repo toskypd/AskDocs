@@ -6,6 +6,8 @@ interface Turn {
   question: string;
   answer: string;
   sources: Source[];
+  /** The answer cited no source. */
+  uncited?: boolean;
   messageId?: string;
   state: 'done' | 'error' | 'stopped' | 'streaming';
   error?: string;
@@ -131,6 +133,10 @@ async function start(script: HTMLScriptElement) {
       bot.append(p, meta);
     }
     if (turn.state === 'stopped') bot.append(el('div', { class: 'meta' }, 'Stopped.'));
+    if (turn.uncited)
+      bot.append(
+        el('div', { class: 'meta', 'data-testid': 'widget-uncited' }, 'No source was cited for this answer.'),
+      );
     if (turn.sources.length) {
       const src = el('div', { class: 'sources', 'data-testid': 'widget-sources' });
       src.append(el('strong', {}, 'Sources'));
@@ -190,7 +196,7 @@ async function start(script: HTMLScriptElement) {
     const q = question.trim();
     if (!q || controller) return;
     const turn: Turn = existing ?? { question: q, answer: '', sources: [], state: 'streaming' };
-    Object.assign(turn, { answer: '', sources: [], state: 'streaming', error: undefined });
+    Object.assign(turn, { answer: '', sources: [], uncited: false, state: 'streaming', error: undefined });
     if (!existing) saved.turns.push(turn);
     controller = new AbortController();
     redraw();
@@ -205,7 +211,10 @@ async function start(script: HTMLScriptElement) {
           turn.messageId = event.messageId;
         } else if (event.type === 'delta') turn.answer += event.text;
         else if (event.type === 'sources') turn.sources = event.sources;
-        else if (event.type === 'done') turn.state = 'done';
+        else if (event.type === 'done') {
+          turn.state = 'done';
+          turn.uncited = event.uncited === true;
+        }
         redraw();
       }
       if (turn.state === 'streaming') turn.state = 'done';

@@ -265,8 +265,11 @@ export async function answerQuestion(
       cited.map((s) => s.chunkId),
       cited.map((s) => s.score),
     );
-    emit({ type: 'done', answerable: true });
-    outcome('answered');
+    // The text has already been streamed, so it stays; the client is told no source backs it.
+    const uncited = out.length === 0;
+    if (uncited) log.warn({ sourcesOffered: sources.length }, 'answer cited no source');
+    emit({ type: 'done', answerable: true, ...(uncited && { uncited: true }) });
+    outcome(uncited ? 'uncited' : 'answered');
   } catch (err) {
     if (input.signal.aborted) {
       outcome('cancelled');

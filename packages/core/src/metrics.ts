@@ -87,7 +87,7 @@ export function createMetrics() {
     ),
     chatAnswers: m.counter(
       'askdocs_chat_answers_total',
-      'Chat answers by outcome: answered, not_found, small_talk, failed, cancelled.',
+      'Chat answers by outcome: answered, uncited, not_found, small_talk, failed, cancelled.',
     ),
     chatStepMs: m.summary(
       'askdocs_chat_step_ms',

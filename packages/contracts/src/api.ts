@@ -69,7 +69,8 @@ export type StreamEvent =
   | { type: 'start'; conversationId: string; messageId: string }
   | { type: 'delta'; text: string }
   | { type: 'sources'; sources: Source[] }
-  | { type: 'done'; answerable: boolean }
+  /** `uncited` is set (true) only when the model answered without citing any source. */
+  | { type: 'done'; answerable: boolean; uncited?: true }
   | { type: 'error'; code: string; message: string; requestId: string };
 
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;

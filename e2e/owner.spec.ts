@@ -94,6 +94,52 @@ test('owner: a streaming answer scrolls only the chat box, not the page', async 
   expect(fill.gap).toBeLessThanOrEqual(1);
 });
 
+/** A chat reply as the API streams it, so the screen can be tested with any answer. */
+function sse(text: string, sources: object[], done: object) {
+  return [
+    ['start', { conversationId: 'c-test', messageId: 'm-test' }],
+    ['delta', { text }],
+    ['sources', { sources }],
+    ['done', done],
+  ]
+    .map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+    .join('');
+}
+
+test('owner: test chat notes an answer that cites no source', async ({ page }) => {
+  const login = await page.request.post('/v1/test-login', {
+    data: { email: `uncited-${Date.now()}@example.com` },
+  });
+  expect(login.ok()).toBe(true);
+  await page.goto('/projects');
+  await page.getByLabel('Project name').fill('Uncited check');
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await page.getByRole('link', { name: 'Test chat' }).click();
+  const replies = [
+    sse('Refunds take 30 days.', [], { answerable: true, uncited: true }),
+    sse(
+      'Refunds take 30 days [1].',
+      [{ number: 1, document: 'refunds.md', page: null, snippet: 'Refunds: 30 days.' }],
+      {
+        answerable: true,
+      },
+    ),
+  ];
+  await page.route('**/v1/projects/*/chat', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/event-stream', body: replies.shift() ?? '' }),
+  );
+  for (const question of ['How long do refunds take?', 'And with a source?']) {
+    await page.getByLabel('Your question').fill(question);
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
+  }
+  const [uncited, cited] = [page.getByTestId('answer').nth(0), page.getByTestId('answer').nth(1)];
+  await expect(uncited).toContainText('Refunds take 30 days.');
+  await expect(uncited.getByTestId('uncited')).toHaveText('No source was cited for this answer.');
+  await expect(cited.getByTestId('sources')).toContainText('refunds.md');
+  await expect(cited.getByTestId('uncited')).toHaveCount(0);
+});
+
 test('owner: every screen works on a phone @phone', async ({ page }) => {
   await page.request.post('/v1/test-login', { data: { email: `phone-${Date.now()}@example.com` } });
   await page.goto('/projects');
