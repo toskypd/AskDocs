@@ -35,13 +35,15 @@ export function ChatPanel({
   const [input, setInput] = useState('');
   const conversationId = useRef<string | undefined>(undefined);
   const abort = useRef<AbortController | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const busy = turns.at(-1)?.status === 'streaming';
 
-  // Scroll to the newest text whenever the conversation changes.
+  // Scroll to the newest text whenever the conversation changes. Only the chat box scrolls:
+  // scrollIntoView would also move the page while an answer streams.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `turns` is the trigger, not a value used inside
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' });
+    const log = logRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
   }, [turns]);
 
   const update = (fn: (t: Turn) => Turn) => setTurns((all) => [...all.slice(0, -1), fn(all.at(-1) as Turn)]);
@@ -88,7 +90,7 @@ export function ChatPanel({
 
   return (
     <div className="flex h-[min(70vh,720px)] flex-col rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex-1 space-y-5 overflow-y-auto p-4" aria-live="polite">
+      <div ref={logRef} className="flex-1 space-y-5 overflow-y-auto p-4" aria-live="polite">
         <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-slate-100 px-4 py-2 text-sm text-slate-800">
           {welcome}
         </div>
@@ -142,7 +144,6 @@ export function ChatPanel({
             </div>
           </div>
         ))}
-        <div ref={endRef} />
       </div>
       <form onSubmit={submit} className="flex gap-2 border-t border-slate-200 p-3">
         <label htmlFor="chat-input" className="sr-only">

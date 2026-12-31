@@ -63,6 +63,37 @@ test('owner: sign in, create project, upload PDF, ask, see source, copy embed co
   await expect(page.getByText('Q: How long are refunds available on the Pro plan?')).toBeVisible();
 });
 
+test('owner: a streaming answer scrolls only the chat box, not the page', async ({ page }) => {
+  // A short window, so the bottom of the chat box is below the fold while the owner reads the top of the page.
+  await page.setViewportSize({ width: 1024, height: 400 });
+  const login = await page.request.post('/v1/test-login', {
+    data: { email: `scroll-${Date.now()}@example.com` },
+  });
+  expect(login.ok()).toBe(true);
+  await page.goto('/projects');
+  await page.getByLabel('Project name').fill('Scroll check');
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await page.getByRole('link', { name: 'Test chat' }).click();
+
+  for (const question of ['First question?', 'Second question?', 'Third question?']) {
+    await page.getByLabel('Your question').fill(question);
+    // Send, then put the page back at the top, before React adds the new turn.
+    await page.evaluate(() => {
+      document.getElementById('chat-input')?.closest('form')?.requestSubmit();
+      window.scrollTo(0, 0);
+    });
+    await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+  const log = page.locator('[aria-live="polite"]').first();
+  const fill = await log.evaluate((n) => ({
+    overflow: n.scrollHeight > n.clientHeight,
+    gap: n.scrollHeight - n.clientHeight - n.scrollTop,
+  }));
+  expect(fill.overflow).toBe(true);
+  expect(fill.gap).toBeLessThanOrEqual(1);
+});
+
 test('owner: every screen works on a phone @phone', async ({ page }) => {
   await page.request.post('/v1/test-login', { data: { email: `phone-${Date.now()}@example.com` } });
   await page.goto('/projects');
