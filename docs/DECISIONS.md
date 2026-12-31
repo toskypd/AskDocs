@@ -245,9 +245,9 @@ Full numbers in docs/EVAL_RESULTS.md. All pass marks met on the tuning and held-
 - **Fixed while recording: source snippets showed raw Markdown tables** (`| Plan | Channels |---|...`) under answers in the admin chat and in the API's `sources` event. `sourceSnippet()` in core now drops divider rows and reads rows as "Team · Email and chat · 1 business day;". The model and the reranker are unaffected.
 - The Next.js development badge is hidden in the recording only; production builds do not show it.
 
-## Code review while writing the walkthrough (2026-12-27)
+## Code review of every file (2026-12-27)
 
-Writing `docs/walkthrough/` meant reading every file closely. That review found real bugs, all fixed in one commit with tests where it mattered:
+A close read of every file found real bugs, all fixed in one commit with tests where it mattered:
 
 - **Version clean-up race (data loss):** clean-up deleted every version except the finished one, so a newer upload still indexing could lose its points and chunks. Now only older versions are deleted (`deleteVersionsBefore`, `deleteChunksBefore`); a new integration test reproduces the case.
 - **No timeout on hung calls in the worker:** BullMQ always passes a signal, so the `signal ?? timeout` fallback never applied. Parse and embedding calls now combine the job signal with a timeout (`AbortSignal.any`).
@@ -261,7 +261,7 @@ Writing `docs/walkthrough/` meant reading every file closely. That review found 
 - **Admin chat:** a stream that closed without `done` left the input disabled; it now shows an error.
 - **Evals:** the trick-answer check no longer matches ordinary words like "arrive"; the cutoff statistics skip questions whose reranking failed.
 
-Smaller issues found but left for later are listed at the end of each walkthrough chapter's sections where they occur (for example: the SDK retries `QUOTA_EXCEEDED`, the widget redraws the whole log on every streamed piece, and BM25 word statistics are shared across projects in one collection).
+Smaller issues found but left for later include: the SDK retries `QUOTA_EXCEEDED`, the widget redraws the whole log on every streamed piece, and BM25 word statistics are shared across projects in one collection.
 
 ## Answer quality: section paths, fake mode, previews (2026-12-30)
 
@@ -296,3 +296,10 @@ A read-only audit (secrets in files and full history, names and private data, li
   - **Demo GIF re-recorded** after the rename and citation change (real models, same script). The product name is not on screen in the recording (it starts after sign-in), so the old GIF did not actually show the old name.
   - The local development database login and volumes now use `askdocs` as well (see the rename entry above).
 
+## Fixes before the first public release (2026-12-31)
+
+- **Metrics labels were the requested path.** `askdocs_http_requests_total` used the URL (with UUIDs replaced), so every scanner path such as `/wp-login.php` added a new series. The label is now the matched route template (`/v1/projects/:id/documents`), recorded at the moment the route matches because Express resets `req.baseUrl` before the error handler runs. Anything that matched no route is `unmatched`. Each mounted router is marked with `mountedAt(template)`. Integration test fails on the old code.
+- **Answers that cite no source looked like sourced answers.** The text has already streamed, so it is not taken back. Instead `done` gets an optional `uncited: true` (also in the non-streaming JSON and the SDK's `ask()`), the widget and admin chat show "No source was cited for this answer.", the API logs a warning, and the metric outcome is `uncited` instead of `answered`. Greetings, thanks and "not found" replies never carry the flag. Rejected: replacing the text with the not-found message, which would retract words the visitor already read.
+- **The eval dropped uncited answers from the total.** "Answer supported by sources" divided by the answers the judge saw, and the judge only saw answers with citations, so an uncited answer disappeared from both sides. Now every answer counts, an uncited one as unsupported, and the report prints how many there were (`evals/lib/score.ts`, unit-tested).
+- **Tests added for existing behaviour:** a hung embedding call is aborted by the per-batch time limit (the limits can now be set per pipeline, so the test runs in under a second), and the test chat scrolls only its message box, not the page. The existing "closing the connection stops the LLM call" test was checked by breaking the abort on purpose: it failed, then passed again once restored.
+- **The code walkthrough is no longer in the repository.** It was a study guide, not documentation the project needs; `HOW_IT_WORKS.md` and this log cover the design.

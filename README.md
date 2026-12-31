@@ -120,7 +120,6 @@ flowchart LR
 
 ## How it works, and why
 
-- [docs/walkthrough/](docs/walkthrough/README.md): a guided tour of the whole codebase, file by file, starting with how RAG works.
 - [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md): every step in plain English.
 - [docs/DECISIONS.md](docs/DECISIONS.md): what was chosen, why, what was rejected, and the problems found while building.
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): running it on one server with Docker Compose, backups and upgrades.
@@ -157,7 +156,7 @@ The integration test that runs every file type through the real parser needs the
 
 ## How this was built
 
-I built AskDocs with [Claude Code](https://claude.com/claude-code), Anthropic's coding agent, and the commits say so in their `Co-Authored-By` lines. Every design choice, with what was rejected and why, is in [docs/DECISIONS.md](docs/DECISIONS.md). A file-by-file tour of the code is in [docs/walkthrough/](docs/walkthrough/), and a shorter plain-English summary in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
+I built AskDocs with [Claude Code](https://claude.com/claude-code), Anthropic's coding agent, and the commits say so in their `Co-Authored-By` lines. Every design choice, with what was rejected and why, is in [docs/DECISIONS.md](docs/DECISIONS.md). A plain-English summary of how it works is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ## Contributing and security
 
