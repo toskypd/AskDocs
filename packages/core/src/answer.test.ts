@@ -171,6 +171,10 @@ describe('citations', () => {
       'Refunds take 30 days [1]. Contact us.',
     );
     expect(cleanCitations('Both [1, 2, 9] say so.', 2)).toBe('Both [1][2] say so.');
+    expect(cleanCitations('Refunds [9] take 30 days.', 2)).toBe('Refunds take 30 days.');
+    expect(cleanCitations('Refunds take [1] 30 days [9] here.', 2)).toBe('Refunds take [1] 30 days here.');
+    expect(cleanCitations('One [7] two [8][9] three.', 2)).toBe('One two three.');
+    expect(cleanCitations('  Keep  [1][2]  spacing  ', 2)).toBe('  Keep  [1][2]  spacing  ');
     expect(citedNumbers('A [2] b [1][2] c [3, 1]')).toEqual([1, 2, 3]);
   });
 });
