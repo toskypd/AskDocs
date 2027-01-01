@@ -13,6 +13,10 @@ export const CHAT_SETTINGS = {
   questionMaxChars: 2000,
   llmTimeoutMs: 60_000,
   rewriteTimeoutMs: 3_000,
+  /** Embedding the question (OpenRouter or OpenAI). */
+  embedTimeoutMs: 10_000,
+  /** Hybrid search in Qdrant plus the PostgreSQL check of the hits. */
+  searchTimeoutMs: 5_000,
   rerankTimeoutMs: 2_000,
 } as const;
 

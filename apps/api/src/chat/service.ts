@@ -163,7 +163,9 @@ export async function answerQuestion(
       ? await rewriteFollowUp(deps, history, input.question, log)
       : input.question;
     if (history.length) metrics?.chatStepMs.observe(performance.now() - t, { step: 'rewrite' });
-    const found = await retrieve({ ...deps, logger: log }, input.project.id, searchQuery);
+    const found = await retrieve({ ...deps, logger: log }, input.project.id, searchQuery, {
+      signal: input.signal,
+    });
     metrics?.chatStepMs.observe(found.timings.embedMs, { step: 'embed' });
     metrics?.chatStepMs.observe(found.timings.searchMs, { step: 'search' });
     metrics?.chatStepMs.observe(found.timings.rerankMs, { step: 'rerank' });

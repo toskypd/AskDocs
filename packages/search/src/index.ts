@@ -24,6 +24,8 @@ export interface SearchOptions {
   /** Results from each search type before merging. */
   prefetchLimit?: number;
   limit?: number;
+  /** Qdrant's own time limit for the search, rounded up to whole seconds. */
+  timeoutMs?: number;
 }
 
 const BM25 = 'qdrant/bm25';
@@ -169,7 +171,11 @@ export function createSearchIndex(options: SearchIndexOptions) {
           : mode === 'keyword'
             ? { ...keyword, limit }
             : { prefetch: [dense, keyword], query: { rrf: { k: 60 } }, filter, limit };
-      const res = await client.query(C, { ...request, with_payload: true });
+      const res = await client.query(C, {
+        ...request,
+        with_payload: true,
+        ...(o.timeoutMs && { timeout: Math.ceil(o.timeoutMs / 1000) }),
+      });
       return res.points
         .map((p) => {
           const payload = p.payload as {

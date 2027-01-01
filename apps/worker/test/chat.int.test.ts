@@ -1,7 +1,7 @@
 import { createFakeChatModel } from '@askdocs/ai';
 import { usageRepo } from '@askdocs/db';
 import { answerText, readSse } from '@askdocs/testkit';
-import { MockLanguageModelV4 } from 'ai/test';
+import { MockEmbeddingModelV4, MockLanguageModelV4 } from 'ai/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startStack } from './stack.ts';
 
@@ -292,6 +292,67 @@ describe('chat API', () => {
     expect(msg.status).toBe('cancelled');
   });
 
+  it('a hung question embedding times out with AI_UNAVAILABLE and releases the reserved question', async () => {
+    const original = stack.deps.ai.embedding;
+    const embed = hangingEmbedding();
+    stack.deps.ai.embedding = { ...original, model: embed.model };
+    try {
+      const started = performance.now();
+      const res = await ask(
+        skA,
+        'Embedding timeout: how long do Pro plan refunds take?',
+        {},
+        { 'x-request-id': 'embed-timeout-0001' },
+      );
+      const events = await readSse(res);
+      expect(events.at(-1)).toMatchObject({ event: 'error', data: { code: 'AI_UNAVAILABLE' } });
+      expect(embed.aborted()).toBe(true);
+      expect(performance.now() - started).toBeLessThan(20_000);
+      const record = await stack.deps.db.usageRecord.findUniqueOrThrow({
+        where: { requestId: `${projectA}:embed-timeout-0001` },
+      });
+      expect(record.state).toBe('released');
+    } finally {
+      stack.deps.ai.embedding = original;
+    }
+  }, 40_000);
+
+  it('closing the connection cancels the question embedding', async () => {
+    const original = stack.deps.ai.embedding;
+    const embed = hangingEmbedding();
+    stack.deps.ai.embedding = { ...original, model: embed.model };
+    try {
+      const ac = new AbortController();
+      const res = await fetch(`${stack.baseUrl}/v1/chat`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${skA}`,
+          'content-type': 'application/json',
+          'x-request-id': 'embed-cancel-0001',
+        },
+        body: JSON.stringify({ question: 'Embedding cancel: how long do Pro plan refunds take?' }),
+        signal: ac.signal,
+      });
+      let messageId = '';
+      await readSse(res, (e) => {
+        if (e.event !== 'start') return undefined;
+        messageId = e.data.messageId;
+        ac.abort();
+        return false;
+      }).catch(() => undefined);
+      await expect.poll(() => embed.aborted(), { timeout: 3_000 }).toBe(true);
+      await expect
+        .poll(async () => (await stack.deps.db.message.findUnique({ where: { id: messageId } }))?.status)
+        .toBe('cancelled');
+      const record = await stack.deps.db.usageRecord.findUniqueOrThrow({
+        where: { requestId: `${projectA}:embed-cancel-0001` },
+      });
+      expect(record.state).toBe('released');
+    } finally {
+      stack.deps.ai.embedding = original;
+    }
+  });
+
   it('test 4: 20 parallel questions with 5 left: exactly 5 succeed', async () => {
     const p = await stack.createProject('Quota');
     const up = await stack.upload(p, 'q.md', '# Hours\n\nThe shop opens at 9am on weekdays.');
@@ -462,6 +523,21 @@ const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
   outputTokens: { total: 1, text: 1, reasoning: undefined },
 };
+
+/** An embedding model that never answers and gives up only when its signal is aborted. */
+function hangingEmbedding() {
+  let aborted = false;
+  const model = new MockEmbeddingModelV4({
+    doEmbed: ({ abortSignal }) =>
+      new Promise((_, reject) =>
+        abortSignal?.addEventListener('abort', () => {
+          aborted = true;
+          reject(abortSignal.reason);
+        }),
+      ),
+  });
+  return { model, aborted: () => aborted };
+}
 
 function textModel(deltas: string[]) {
   return new MockLanguageModelV4({
