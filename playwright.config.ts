@@ -14,6 +14,8 @@ const env = { E2E_TEST_LOGIN: 'true', NODE_ENV: 'test', LOG_LEVEL: 'warn', AI_PR
 
 export default defineConfig({
   testDir: 'e2e',
+  // The demo page has its own config (playwright.demo.config.ts).
+  testIgnore: 'demo/**',
   timeout: 180_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,

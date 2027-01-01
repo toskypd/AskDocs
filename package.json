@@ -16,6 +16,8 @@
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
+    "test:demo": "playwright test -c playwright.demo.config.ts",
+    "demo:build": "pnpm --filter @askdocs/demo build:demo",
     "test:python": "cd services/docs-ai && uv run ruff check . && uv run pytest -q",
     "docs-ai:build": "docker build -t askdocs-docs-ai:dev services/docs-ai",
     "eval:retrieval": "node --env-file-if-exists=.env evals/run-retrieval.ts",
