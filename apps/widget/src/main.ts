@@ -1,18 +1,7 @@
-import { AskDocs, AskDocsError, type Source } from '@askdocs/sdk';
+import { AskDocs, AskDocsError } from '@askdocs/sdk';
 import { renderAnswer } from './render.ts';
 import { STYLES } from './styles.ts';
-
-interface Turn {
-  question: string;
-  answer: string;
-  sources: Source[];
-  /** The answer cited no source. */
-  uncited?: boolean;
-  messageId?: string;
-  state: 'done' | 'error' | 'stopped' | 'streaming';
-  error?: string;
-  rating?: 'up' | 'down';
-}
+import { el, renderTurn, type Turn } from './turn.ts';
 
 interface Saved {
   conversationId?: string;
@@ -32,17 +21,6 @@ function storage(kind: 'local' | 'session'): Storage | null {
   } catch {
     return null; // Private mode or blocked storage: the widget still works, it just forgets on reload.
   }
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string> = {},
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-  if (text !== undefined) node.textContent = text;
-  return node;
 }
 
 function randomId(): string {
@@ -118,58 +96,6 @@ async function start(script: HTMLScriptElement) {
 
   let controller: AbortController | null = null;
 
-  function renderTurn(turn: Turn): HTMLElement {
-    const wrap = el('div');
-    wrap.append(el('div', { class: 'msg user' }, turn.question));
-    const bot = el('div', { class: 'msg bot', 'data-testid': 'widget-answer' });
-    if (turn.answer) bot.append(renderAnswer(turn.answer));
-    else if (turn.state === 'streaming') bot.append(el('span', { class: 'typing' }, 'Thinking…'));
-    if (turn.state === 'error') {
-      const p = el('p', { class: 'error' }, `${turn.error ?? 'Something went wrong.'} `);
-      const retry = el('button', { type: 'button' }, 'Retry');
-      retry.addEventListener('click', () => void ask(turn.question, turn));
-      const meta = el('div', { class: 'meta' });
-      meta.append(retry);
-      bot.append(p, meta);
-    }
-    if (turn.state === 'stopped') bot.append(el('div', { class: 'meta' }, 'Stopped.'));
-    if (turn.uncited)
-      bot.append(
-        el('div', { class: 'meta', 'data-testid': 'widget-uncited' }, 'No source was cited for this answer.'),
-      );
-    if (turn.sources.length) {
-      const src = el('div', { class: 'sources', 'data-testid': 'widget-sources' });
-      src.append(el('strong', {}, 'Sources'));
-      for (const s of turn.sources)
-        src.append(el('div', {}, `[${s.number}] ${s.document}${s.page ? `, page ${s.page}` : ''}`));
-      bot.append(src);
-    }
-    if (turn.state === 'done' && turn.messageId) {
-      const meta = el('div', { class: 'meta' }, 'Helpful?');
-      for (const rating of ['up', 'down'] as const) {
-        const b = el(
-          'button',
-          {
-            type: 'button',
-            'aria-label': rating === 'up' ? 'Helpful' : 'Not helpful',
-            'aria-pressed': String(turn.rating === rating),
-          },
-          rating === 'up' ? '👍' : '👎',
-        );
-        b.addEventListener('click', () => {
-          turn.rating = rating;
-          persist();
-          redraw();
-          client.feedback(turn.messageId as string, rating).catch(() => undefined);
-        });
-        meta.append(b);
-      }
-      bot.append(meta);
-    }
-    wrap.append(bot);
-    return wrap;
-  }
-
   function redraw() {
     log.replaceChildren();
     const welcome = el('div', { class: 'msg bot' });
@@ -184,7 +110,18 @@ async function start(script: HTMLScriptElement) {
       }
       log.append(list);
     }
-    for (const t of saved.turns) log.append(renderTurn(t));
+    for (const t of saved.turns)
+      log.append(
+        renderTurn(t, {
+          onRetry: () => void ask(t.question, t),
+          onRate: (rating) => {
+            t.rating = rating;
+            persist();
+            redraw();
+            client.feedback(t.messageId as string, rating).catch(() => undefined);
+          },
+        }),
+      );
     log.scrollTop = log.scrollHeight;
     const busy = controller !== null;
     send.textContent = busy ? 'Stop' : 'Send';
