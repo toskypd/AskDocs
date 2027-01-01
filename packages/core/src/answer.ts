@@ -235,16 +235,17 @@ export function buildRewritePrompt(
 // ---------- Citations ----------
 
 const CITATION = /\[(\d{1,3}(?:\s*,\s*\d{1,3})*)\]/g;
+const SPACED_CITATION = /( ?)\[(\d{1,3}(?:\s*,\s*\d{1,3})*)\]/g;
 
 /** Removes citation numbers that do not match a real source; keeps valid ones. */
 export function cleanCitations(text: string, sourceCount: number): string {
   return text
-    .replace(CITATION, (_m, inner: string) => {
+    .replace(SPACED_CITATION, (_m, leadingSpace: string, inner: string) => {
       const valid = inner
         .split(',')
         .map((n) => Number(n.trim()))
         .filter((n) => n >= 1 && n <= sourceCount);
-      return valid.length ? valid.map((n) => `[${n}]`).join('') : '';
+      return valid.length ? `${leadingSpace}${valid.map((n) => `[${n}]`).join('')}` : '';
     })
     .replace(/ +([.,;:!?])/g, '$1');
 }
