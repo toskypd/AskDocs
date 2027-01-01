@@ -1,4 +1,5 @@
 import { createFakeChatModel } from '@askdocs/ai';
+import { STALE_RESERVATION_MS } from '@askdocs/core';
 import { usageRepo } from '@askdocs/db';
 import { answerText, readSse } from '@askdocs/testkit';
 import { MockEmbeddingModelV4, MockLanguageModelV4 } from 'ai/test';
@@ -372,7 +373,7 @@ describe('chat API', () => {
 
   it('a released request retried later still respects the monthly limit', async () => {
     const p = await stack.createProject('Quota retry');
-    const usage = usageRepo(stack.deps.db);
+    const usage = usageRepo(stack.deps.db, { staleReservationMs: STALE_RESERVATION_MS });
     expect(await usage.reserve(p, `${p}:first`, 1)).toEqual({ ok: true });
     await usage.release(`${p}:first`);
     expect(await usage.reserve(p, `${p}:second`, 1)).toEqual({ ok: true });
@@ -382,9 +383,47 @@ describe('chat API', () => {
     expect(await usage.reserve(p, `${p}:first`, 1)).toEqual({ ok: true });
   });
 
+  it('a reservation left by a crash stops counting once it is older than the longest request', async () => {
+    const p = await stack.createProject('Quota crash');
+    const usage = usageRepo(stack.deps.db, { staleReservationMs: STALE_RESERVATION_MS });
+    const t0 = new Date();
+    const later = (ms: number) => new Date(t0.getTime() + ms);
+    // The API crashed after reserving: the record is never charged or released.
+    expect(await usage.reserve(p, `${p}:crashed`, 1, t0)).toEqual({ ok: true });
+    // While a request could still be running, the reservation holds the slot.
+    expect(await usage.reserve(p, `${p}:soon`, 1, later(STALE_RESERVATION_MS - 1_000))).toEqual({
+      ok: false,
+      reason: 'limit',
+    });
+    // Past the longest possible request, it no longer counts, but the record is left as it is.
+    expect(await usage.reserve(p, `${p}:later`, 1, later(STALE_RESERVATION_MS + 1_000))).toEqual({
+      ok: true,
+    });
+    const crashed = await stack.deps.db.usageRecord.findUniqueOrThrow({
+      where: { requestId: `${p}:crashed` },
+    });
+    expect(crashed.state).toBe('reserved');
+  });
+
+  it('a retried request is aged from its latest reservation, not from when it was first made', async () => {
+    const p = await stack.createProject('Quota retry age');
+    const usage = usageRepo(stack.deps.db, { staleReservationMs: STALE_RESERVATION_MS });
+    const t0 = new Date();
+    const later = (ms: number) => new Date(t0.getTime() + ms);
+    expect(await usage.reserve(p, `${p}:retry`, 1, t0)).toEqual({ ok: true });
+    await usage.release(`${p}:retry`);
+    // Retried long after it was first made: it reuses the old record and is in flight again.
+    const retriedAt = STALE_RESERVATION_MS * 3;
+    expect(await usage.reserve(p, `${p}:retry`, 1, later(retriedAt))).toEqual({ ok: true });
+    expect(await usage.reserve(p, `${p}:other`, 1, later(retriedAt + 1_000))).toEqual({
+      ok: false,
+      reason: 'limit',
+    });
+  });
+
   it('a request id that is in progress or already answered cannot be used again', async () => {
     const p = await stack.createProject('Quota duplicate');
-    const usage = usageRepo(stack.deps.db);
+    const usage = usageRepo(stack.deps.db, { staleReservationMs: STALE_RESERVATION_MS });
     expect(await usage.reserve(p, `${p}:dup`, 100)).toEqual({ ok: true });
     expect(await usage.reserve(p, `${p}:dup`, 100)).toEqual({ ok: false, reason: 'duplicate' });
     await usage.charge(`${p}:dup`);

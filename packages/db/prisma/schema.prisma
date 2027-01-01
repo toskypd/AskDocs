@@ -251,6 +251,8 @@ model UsageRecord {
   outputTokens Int        @default(0)
   model        String?
   createdAt    DateTime   @default(now())
+  /// When the question was last reserved. A retried request reuses its record, so its age starts here.
+  reservedAt   DateTime   @default(now())
 
   @@index([projectId, createdAt])
 }

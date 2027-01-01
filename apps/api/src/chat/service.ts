@@ -8,6 +8,7 @@ import {
   citedNumbers,
   cleanCitations,
   NOT_FOUND_MESSAGE,
+  STALE_RESERVATION_MS,
   selectSources,
   smallTalk,
   smallTalkReply,
@@ -48,7 +49,7 @@ export async function reserveQuestion(
   input: Pick<AskInput, 'project' | 'question' | 'requestId'>,
 ): Promise<boolean> {
   if (smallTalk(input.question)) return false;
-  const result = await usageRepo(deps.db).reserve(
+  const result = await usageRepo(deps.db, { staleReservationMs: STALE_RESERVATION_MS }).reserve(
     input.project.id,
     usageKey(input),
     input.project.monthlyQuestionLimit,
@@ -73,7 +74,7 @@ export async function answerQuestion(
   emit: Emit,
 ): Promise<void> {
   const chats = chatRepo(deps.db);
-  const usage = usageRepo(deps.db);
+  const usage = usageRepo(deps.db, { staleReservationMs: STALE_RESERVATION_MS });
   const uKey = usageKey(input);
   const log = input.log;
   const metrics = deps.metrics;
@@ -332,7 +333,8 @@ async function startWithFallback(
   log: Logger,
 ) {
   let lastError: unknown;
-  for (const { id, model } of deps.ai.chatModels) {
+  // The cap keeps a request within LONGEST_REQUEST_MS, which decides when a reservation counts as stale.
+  for (const { id, model } of deps.ai.chatModels.slice(0, CHAT_SETTINGS.maxChatModels)) {
     if (signal.aborted) throw signal.reason;
     const result = streamText({
       model,

@@ -6,6 +6,7 @@ import {
   type Source,
   type StreamEvent,
 } from '@askdocs/contracts';
+import { STALE_RESERVATION_MS } from '@askdocs/core';
 import { chatRepo, type Project, usageRepo } from '@askdocs/db';
 import { type Request, type Response, Router } from 'express';
 import type { AppDeps } from '../app.ts';
@@ -204,7 +205,9 @@ export function ownerChatRoutes(deps: AppDeps): Router {
 
   r.get('/usage', async (req, res) => {
     const project = await loadOwnedProject(deps, res.locals, projectId(req));
-    const summary = await usageRepo(deps.db).monthSummary(project.id);
+    const summary = await usageRepo(deps.db, { staleReservationMs: STALE_RESERVATION_MS }).monthSummary(
+      project.id,
+    );
     res.json({ usage: { ...summary, monthlyQuestionLimit: project.monthlyQuestionLimit } });
   });
   return r;

@@ -18,7 +18,27 @@ export const CHAT_SETTINGS = {
   /** Hybrid search in Qdrant plus the PostgreSQL check of the hits. */
   searchTimeoutMs: 5_000,
   rerankTimeoutMs: 2_000,
+  /** The main chat model plus at most two backups, each with its own llmTimeoutMs. */
+  maxChatModels: 3,
 } as const;
+
+/**
+ * The longest a question can stay reserved: every step's time limit, with every chat model tried in turn
+ * and each failing just before its limit. A question stops being "reserved" as soon as its first word is
+ * sent (charged) or it fails (released).
+ */
+export const LONGEST_REQUEST_MS =
+  CHAT_SETTINGS.rewriteTimeoutMs +
+  CHAT_SETTINGS.embedTimeoutMs +
+  CHAT_SETTINGS.searchTimeoutMs +
+  CHAT_SETTINGS.rerankTimeoutMs +
+  CHAT_SETTINGS.maxChatModels * CHAT_SETTINGS.llmTimeoutMs;
+
+/**
+ * A reservation older than this was left by a crash (the API stopped before charging or releasing it), so
+ * it no longer counts against the monthly limit. The margin covers database calls and a slow event loop.
+ */
+export const STALE_RESERVATION_MS = LONGEST_REQUEST_MS + 2 * 60_000;
 
 export const NOT_FOUND_MESSAGE =
   "I couldn't find that in the documents I have. Try asking in a different way, or contact the team directly.";
