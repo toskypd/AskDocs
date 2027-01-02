@@ -16,6 +16,7 @@ COPY apps/api/package.json apps/api/
 COPY apps/worker/package.json apps/worker/
 COPY apps/web/package.json apps/web/
 COPY apps/widget/package.json apps/widget/
+COPY apps/demo/package.json apps/demo/
 COPY packages/ai/package.json packages/ai/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/core/package.json packages/core/
