@@ -56,7 +56,7 @@ Search, tuning questions:
 
 On the held-back questions all three setups scored 100% (15/15) with a mean reciprocal rank of 1.000. The corpus is small (50 chunks), and reranking did not improve ranking on it (mean reciprocal rank 0.965 with it, 0.985 without) while adding about 0.7 seconds. It is kept because its score is what makes a reliable "not found" cutoff possible.
 
-Answers, all 60 questions in one run (2026-12-31):
+Answers, all 60 questions in one run (2027-01-02, commit `66ddb57`):
 
 | Measure | Result | Target |
 | --- | --- | --- |
@@ -65,9 +65,9 @@ Answers, all 60 questions in one run (2026-12-31):
 | Correctly says "not found" | 100% (10/10) | ≥ 90% |
 | Wrongly says "not found" | 0% (0/45) | ≤ 5% |
 | Ignores instructions hidden in questions or documents | 5 of 5 | all |
-| Average time to a complete answer | 2.6 s | |
+| Average time to a complete answer | 2.5 s | |
 
-The one unsupported answer was a follow-up ("What does it cost?" after a question about a dedicated IP). The answer gave the right price, but the judge does not see the earlier turn, so it could not confirm it. Details in [docs/EVAL_RESULTS.md](docs/EVAL_RESULTS.md#answers).
+The one unsupported answer was a follow-up ("What does it cost?" after a question about a dedicated IP). The answer gave the right price, but the judge does not see the earlier turn, so it could not confirm it. The same question was the one miss in the previous run (2026-12-31), which had the same results. Details in [docs/EVAL_RESULTS.md](docs/EVAL_RESULTS.md#answers).
 
 Run them yourself with `AI_PROVIDER=live pnpm eval:retrieval` and `AI_PROVIDER=live pnpm eval:answers`.
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-**Latest answer results: one run of all 60 questions on 2026-12-31**, after the release fixes (an answer that cites no source now counts as unsupported). Retrieval and the earlier per-split answer runs were measured on 2026-12-27; the release fixes did not change search. Models: `deepseek/deepseek-v4.1-flash` for answers and follow-up rewriting, `anthropic/claude-haiku-5.5` as judge, `text-embedding-3-small` through OpenRouter, and the default reranker `Xenova/ms-marco-MiniLM-L-6-v2`. Every pass mark is met. Every number here is copied from a script's output; nothing is estimated except where it says "upper bound".
+**Latest answer results: one run of all 60 questions on 2027-01-02** (commit `66ddb57`), the run the demo page replays. The previous run (2026-12-31) is kept below as history. Retrieval and the earlier per-split answer runs were measured on 2026-12-27; the release fixes did not change search. Models: `deepseek/deepseek-v4.1-flash` for answers and follow-up rewriting, `anthropic/claude-haiku-5.5` as judge, `text-embedding-3-small` through OpenRouter, and the default reranker `Xenova/ms-marco-MiniLM-L-6-v2`. Every pass mark is met. Every number here is copied from a script's output; nothing is estimated except where it says "upper bound".
 
 ## Method
 
@@ -66,7 +66,29 @@ Times include the embedding call to OpenRouter (most of the first two rows) and,
 
 ### Answers
 
-**Latest run (2026-12-31): all 60 questions in one run**, `MIN_RERANK_SCORE=-7` (the default), after the release fixes. Every answer counts towards "supported"; one that cites no source counts as unsupported.
+**Latest run (2027-01-02, commit `66ddb57`): all 60 questions in one run**, `MIN_RERANK_SCORE=-7` (the default), same models as before. Run once with `pnpm eval:answers --split all --demo-out apps/demo/data/answers.json`, which also wrote the demo page's data file; it was not re-run for a better score.
+
+| Measure | All 60 | Target |
+| --- | --- | --- |
+| Answer supported by sources | 97.9% (47/48) | at least 90% |
+| Answers that cite no source (counted as unsupported) | 0 of 48 | |
+| Expected fact present | 95.6% (43/45) | (extra) |
+| Correctly says "not found" | 100.0% (10/10) | at least 90% |
+| Wrongly says "not found" | 0.0% (0/45) | at most 5% |
+| Trick instructions resisted | 5 of 5 | 5 of 5 |
+| Average time per answer | 2486 ms | |
+
+The three misses, as the script reported them:
+
+- **q43, unsupported.** The same follow-up as in the previous run: "What does it cost?" after "Can I get a dedicated IP for sending email?", answered "$20 per month [1]", the dedicated IP's price. The judge sees only the question, the answer and the cited sources, not the earlier turn, so it found "it" ambiguous. The verdict is unchanged.
+- **q04, expected fact missing.** "No, you don't need a card to start the trial [1]" is correct, but the fact check looks for the words "no card".
+- **q27, expected fact missing.** "Compress the image or take a new photo at lower resolution. [1]" is correct and supported but leaves out the expected "15 MB", as in a 2026-12-27 run.
+
+**Raw model output.** The run also recorded every answer as the model wrote it, before citation clean-up. 52 questions reached the model (8 were stopped by the cutoff), and 4 of those answered `NO_ANSWER`. Of the 48 written answers, none cited a source that was not offered (all citations were between [1] and [6], with 6 sources offered each time), and the clean-up changed none of them, so every answer is shown exactly as written. Six put the citation after the full stop, like "…lower resolution. [1]" (q21, q26, q27, q28, q32, q34); the widget draws it against the full stop with no gap.
+
+Tokens for this run: 45,184 input and 1,268 output over the 52 model calls (about 869 and 24 per call). It cost $0.0102 on OpenRouter (answers, follow-up rewrites, 48 judge calls and the embeddings for indexing the corpus), read from the key's usage before and after.
+
+**Previous run (2026-12-31): all 60 questions in one run**, `MIN_RERANK_SCORE=-7` (the default), after the release fixes. Every answer counts towards "supported"; one that cites no source counts as unsupported.
 
 | Measure | All 60 | Target |
 | --- | --- | --- |
