@@ -174,8 +174,14 @@ test('the chat starts on the first screen; on a phone it comes before the questi
   const ask = await box(page.locator('#ask'));
   // Its header and the visitor's question are visible without scrolling.
   expect(chat.y + 150).toBeLessThanOrEqual(viewport.height);
+  const about = await box(page.locator('.about'));
   if (viewport.width < 900) expect(chat.y).toBeLessThan(ask.y);
-  else expect(chat.x).toBeGreaterThan(ask.x);
+  else {
+    expect(chat.x).toBeGreaterThan(ask.x);
+    // "About the numbers" sits in the right column, under the chat.
+    expect(Math.abs(about.x - chat.x)).toBeLessThan(4);
+    expect(about.y).toBeGreaterThan(chat.y + chat.height);
+  }
 
   // Picking a question brings the chat (with its saved-answers note) into view.
   await page.getByTestId('featured-question').last().click();
@@ -420,8 +426,18 @@ test('text and focus rings have enough contrast (WCAG AA)', async ({ page }) => 
 
 test('the page has no horizontal scroll and readable buttons', async ({ page }) => {
   await page.goto('./');
+  // The three top buttons stay on one line; on a phone the video button reads "Video".
+  const top = page.getByRole('banner').getByRole('link');
+  const video = page.getByRole('link', { name: 'Watch the video' });
+  const narrow = (page.viewportSize()?.width ?? 0) < 640;
+  await expect(video).toHaveText(narrow ? 'Video' : 'Watch the video', { useInnerText: true });
+  const boxes = await Promise.all([0, 1, 2].map((i) => box(top.nth(i))));
+  for (const b of boxes) {
+    expect(Math.abs(b.y - (boxes[0]?.y ?? 0))).toBeLessThan(2);
+    expect(b.height).toBeLessThan(50);
+  }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  const box = await page.getByTestId('featured-question').first().boundingBox();
-  expect(box?.height).toBeGreaterThanOrEqual(44);
+  const question = await box(page.getByTestId('featured-question').first());
+  expect(question.height).toBeGreaterThanOrEqual(44);
 });

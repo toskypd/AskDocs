@@ -132,6 +132,9 @@ h1 {
   font-weight: 600;
   text-decoration: none;
 }
+.label-short {
+  display: none;
+}
 .hero .button:hover {
   background: rgba(255, 255, 255, 0.12);
 }
@@ -219,13 +222,10 @@ h2 {
 @media (min-width: 900px) {
   .layout {
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    grid-template-areas: "ask chat" "about chat";
+    grid-template-areas: "ask chat" "ask about";
+    grid-template-rows: auto 1fr;
     align-items: start;
     gap: 24px 40px;
-  }
-  .chat-column {
-    position: sticky;
-    top: 16px;
   }
 }
 .honest {
@@ -369,6 +369,12 @@ h2 {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
     gap: 6px;
+  }
+  .label-long {
+    display: none;
+  }
+  .label-short {
+    display: inline;
   }
   .button {
     padding: 6px 6px;
