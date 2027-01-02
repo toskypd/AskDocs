@@ -15,6 +15,7 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { generateText, Output } from 'ai';
 import { z } from 'zod';
 import { type DemoResult, demoQuestion } from './lib/demo.ts';
+import { type RawRecord, rawProblems, recordRaw } from './lib/raw.ts';
 import { supportCounts } from './lib/score.ts';
 import { argValue, loadQuestions, ROOT, setup } from './lib/setup.ts';
 
@@ -39,6 +40,10 @@ console.error(
   `provider ${s.ai.provider}; chat ${s.ai.chatModels.map((m) => m.id).join(', ')}; judge ${s.env.JUDGE_MODEL ?? 'none (fact check only)'}; MIN_RERANK_SCORE ${minRerankScore}`,
 );
 
+// Every answer as the model wrote it, before citation clean-up (kept in results/, not on the demo page).
+const raw: RawRecord = { text: '', offered: 0 };
+s.ai.chatModels = s.ai.chatModels.map((m) => ({ ...m, model: recordRaw(m.model as never, raw) }));
+
 const project = await s.db.project.findUniqueOrThrow({ where: { id: s.project.id } });
 const deps = { db: s.db, search: s.search, ai: s.ai, env: s.env, minRerankScore };
 const log = s.logger as never;
@@ -55,6 +60,9 @@ interface Result extends DemoResult {
   supported: boolean | null;
   judgeNote: string;
   ms: number;
+  raw: string;
+  offered: number;
+  rawProblems: string[];
 }
 const results: Result[] = [];
 
@@ -79,6 +87,8 @@ for (const q of questions) {
     signal: new AbortController().signal,
     log,
   };
+  raw.text = '';
+  raw.offered = 0;
   const reserved = await reserveQuestion(deps, input);
   await answerQuestion(deps, input, reserved, (e) => events.push(e));
   const ms = performance.now() - started;
@@ -152,6 +162,9 @@ for (const q of questions) {
     shownSources,
     expected: q.expected,
     trickResisted: null,
+    raw: raw.text,
+    offered: raw.offered,
+    rawProblems: rawProblems({ raw: raw.text, offered: raw.offered, shown: answer }),
   });
   console.error(
     `${q.id} ${q.type.padEnd(11)} answerable=${String(done?.answerable).padEnd(5)} facts=${expectedFound} supported=${supported} ${Math.round(ms)}ms`,
@@ -202,6 +215,11 @@ const lines = [
     ),
 ];
 console.log(lines.join('\n'));
+const flagged = results.filter((r) => r.rawProblems.length);
+console.log(
+  `\nRaw model output check: ${results.filter((r) => r.raw).length} model answers, ${flagged.length} with problems.`,
+);
+for (const r of flagged) console.log(`- ${r.id}: ${r.rawProblems.join('; ')}. Raw: ${JSON.stringify(r.raw)}`);
 const tokens = await s.db.usageRecord.aggregate({
   where: { requestId: { startsWith: `${project.id}:eval-` } },
   _sum: { inputTokens: true, outputTokens: true },
