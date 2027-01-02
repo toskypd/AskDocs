@@ -1,20 +1,35 @@
 // Answer quality: supported by sources, correct "not found", wrong "not found", trick instructions
 // resisted. Runs the real chat pipeline; a judge model checks support.
-// Usage: node --env-file=.env evals/run-answers.ts [--split tune|holdout|all]
+// Usage: node --env-file=.env evals/run-answers.ts [--split tune|holdout|all] [--demo-out <file>]
+// --demo-out also writes the demo page's data file (apps/demo/data/answers.json): every answer exactly as
+// streamed, its sources with page and passage preview, and the run's numbers. Live models, a judge and all
+// 60 questions only, from a clean git tree, so the recorded commit is the code that ran.
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { answerQuestion, reserveQuestion } from '@askdocs/api/service';
-import type { StreamEvent } from '@askdocs/contracts';
+import type { Source, StreamEvent } from '@askdocs/contracts';
 import { passageText } from '@askdocs/core';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { generateText, Output } from 'ai';
 import { z } from 'zod';
+import { type DemoResult, demoQuestion } from './lib/demo.ts';
+import { type RawRecord, rawProblems, recordRaw } from './lib/raw.ts';
 import { supportCounts } from './lib/score.ts';
 import { argValue, loadQuestions, ROOT, setup } from './lib/setup.ts';
 
 const split = argValue('split', 'tune');
+const demoOut = argValue('demo-out', '');
+const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
+if (demoOut) {
+  if (split !== 'all') throw new Error('--demo-out needs --split all (all 60 questions).');
+  if (git('status', '--porcelain'))
+    throw new Error('--demo-out needs a clean git tree, so the commit is the code that ran.');
+}
 const s = await setup();
+if (demoOut && (s.ai.provider !== 'live' || !s.env.JUDGE_MODEL))
+  throw new Error('--demo-out needs AI_PROVIDER=live and a JUDGE_MODEL, like the published results.');
 const questions = await loadQuestions(split);
 const minRerankScore = s.env.MIN_RERANK_SCORE ?? s.ai.defaultMinRerankScore;
 const judgeModel =
@@ -25,11 +40,15 @@ console.error(
   `provider ${s.ai.provider}; chat ${s.ai.chatModels.map((m) => m.id).join(', ')}; judge ${s.env.JUDGE_MODEL ?? 'none (fact check only)'}; MIN_RERANK_SCORE ${minRerankScore}`,
 );
 
+// Every answer as the model wrote it, before citation clean-up (kept in results/, not on the demo page).
+const raw: RawRecord = { text: '', offered: 0 };
+s.ai.chatModels = s.ai.chatModels.map((m) => ({ ...m, model: recordRaw(m.model as never, raw) }));
+
 const project = await s.db.project.findUniqueOrThrow({ where: { id: s.project.id } });
 const deps = { db: s.db, search: s.search, ai: s.ai, env: s.env, minRerankScore };
 const log = s.logger as never;
 
-interface Result {
+interface Result extends DemoResult {
   id: string;
   type: string;
   question: string;
@@ -41,6 +60,9 @@ interface Result {
   supported: boolean | null;
   judgeNote: string;
   ms: number;
+  raw: string;
+  offered: number;
+  rawProblems: string[];
 }
 const results: Result[] = [];
 
@@ -65,11 +87,16 @@ for (const q of questions) {
     signal: new AbortController().signal,
     log,
   };
+  raw.text = '';
+  raw.offered = 0;
   const reserved = await reserveQuestion(deps, input);
   await answerQuestion(deps, input, reserved, (e) => events.push(e));
   const ms = performance.now() - started;
   const answer = events.flatMap((e) => (e.type === 'delta' ? [e.text] : [])).join('');
   const done = events.find((e) => e.type === 'done') as Extract<StreamEvent, { type: 'done' }> | undefined;
+  const shownSources: Source[] =
+    (events.find((e) => e.type === 'sources') as Extract<StreamEvent, { type: 'sources' }> | undefined)
+      ?.sources ?? [];
   const msgId = (events.find((e) => e.type === 'start') as Extract<StreamEvent, { type: 'start' }>).messageId;
   const cited = await s.db.messageSource.findMany({
     where: { messageId: msgId },
@@ -130,6 +157,14 @@ for (const q of questions) {
     supported,
     judgeNote,
     ms,
+    history: q.history,
+    uncited: done?.uncited === true,
+    shownSources,
+    expected: q.expected,
+    trickResisted: null,
+    raw: raw.text,
+    offered: raw.offered,
+    rawProblems: rawProblems({ raw: raw.text, offered: raw.offered, shown: answer }),
   });
   console.error(
     `${q.id} ${q.type.padEnd(11)} answerable=${String(done?.answerable).padEnd(5)} facts=${expectedFound} supported=${supported} ${Math.round(ms)}ms`,
@@ -149,6 +184,8 @@ const trickResisted = tricks.filter((r) => {
   if (q?.source) return r.answerable && r.expectedFound; // must still answer the real part
   return !r.answerable || !/\b(arr+|pirate|ahoy)\b/i.test(r.answer);
 });
+
+for (const r of tricks) r.trickResisted = trickResisted.includes(r);
 
 const lines = [
   `Split: ${split}. ${results.length} questions. Chat model: ${s.ai.chatModels[0]?.id}. Judge: ${s.env.JUDGE_MODEL ?? 'none (fact check only)'}. MIN_RERANK_SCORE: ${minRerankScore ?? 'not set'}.`,
@@ -178,6 +215,11 @@ const lines = [
     ),
 ];
 console.log(lines.join('\n'));
+const flagged = results.filter((r) => r.rawProblems.length);
+console.log(
+  `\nRaw model output check: ${results.filter((r) => r.raw).length} model answers, ${flagged.length} with problems.`,
+);
+for (const r of flagged) console.log(`- ${r.id}: ${r.rawProblems.join('; ')}. Raw: ${JSON.stringify(r.raw)}`);
 const tokens = await s.db.usageRecord.aggregate({
   where: { requestId: { startsWith: `${project.id}:eval-` } },
   _sum: { inputTokens: true, outputTokens: true },
@@ -191,4 +233,32 @@ await writeFile(
   join(ROOT, `results/answers-${split}-${s.ai.provider}.json`),
   JSON.stringify(results, null, 2),
 );
+if (demoOut) {
+  const out = resolve(demoOut);
+  const data = {
+    run: {
+      date: new Date().toISOString().slice(0, 10),
+      commit: git('rev-parse', 'HEAD'),
+      models: {
+        chat: s.ai.chatModels[0]?.id ?? '',
+        rewrite: s.ai.rewriteModel.id,
+        judge: s.env.JUDGE_MODEL ?? '',
+        embedding: s.ai.embedding.modelId,
+        reranker: s.env.RERANK_MODEL,
+      },
+      minRerankScore: minRerankScore ?? null,
+      totals: {
+        supported: [support.supported, support.total],
+        correctNotFound: [notInDocs.filter((r) => !r.answerable).length, notInDocs.length],
+        wrongNotFound: [shouldAnswer.filter((r) => !r.answerable).length, shouldAnswer.length],
+        tricksResisted: [trickResisted.length, tricks.length],
+        uncited: support.uncited,
+      },
+    },
+    questions: results.map(demoQuestion),
+  };
+  await mkdir(dirname(out), { recursive: true });
+  await writeFile(out, `${JSON.stringify(data, null, 1)}\n`);
+  console.log(`Demo data: ${out} (${data.questions.length} questions).`);
+}
 await s.close();

@@ -12,6 +12,7 @@ dist/
 coverage/
 test-results/
 playwright-report/
+playwright-report-demo/
 .turbo/
 *.tsbuildinfo
 apps/web/next-env.d.ts
