@@ -39,7 +39,8 @@ const sourceLine = (s: Source) =>
 
 /** Builds one turn: the question, the answer (as text nodes only), notes, sources and feedback. */
 export function renderTurn(turn: Turn, hooks: TurnHooks = {}): HTMLElement {
-  const wrap = el('div');
+  // A column of its own, so the question can sit on the right and the answer on the left.
+  const wrap = el('div', { class: 'turn' });
   wrap.append(el('div', { class: 'msg user' }, turn.question));
   const bot = el('div', { class: 'msg bot', 'data-testid': 'widget-answer' });
   if (turn.answer) bot.append(renderAnswer(turn.answer));

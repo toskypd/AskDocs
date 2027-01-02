@@ -91,6 +91,14 @@ test('visitor: streamed answer with source, follow-up, page change, honest "not 
   await expect(first).toContainText('30 days');
   await expect(first.getByTestId('widget-sources')).toContainText('refunds.txt');
   await expectTightCitation(first, '.cite');
+  // The visitor's question sits on the right of the panel, the answer on the left.
+  const log = await page.getByRole('log').boundingBox();
+  const mine = await page.locator('.msg.user').first().boundingBox();
+  const reply = await first.boundingBox();
+  if (!log || !mine || !reply) throw new Error('chat not laid out');
+  expect(log.x + log.width - (mine.x + mine.width)).toBeLessThan(24);
+  expect(mine.x - log.x).toBeGreaterThan(24);
+  expect(reply.x - log.x).toBeLessThan(24);
 
   const followUp = await ask(page, 'How much does it cost?');
   await expect(followUp).toContainText('29 dollars');

@@ -14,6 +14,7 @@ button:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px sol
 .header h2 { margin: 0; font-size: 15px; font-weight: 600; color: #fff; }
 .icon-btn { background: transparent; border: 0; color: inherit; cursor: pointer; padding: 6px; border-radius: 8px; font-size: 18px; line-height: 1; }
 .log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.turn { display: flex; flex-direction: column; gap: 10px; }
 .msg { max-width: 85%; padding: 8px 12px; border-radius: 14px; word-wrap: break-word; overflow-wrap: anywhere; }
 .msg p { margin: 0 0 6px; } .msg p:last-child { margin-bottom: 0; }
 .msg ul, .msg ol { margin: 4px 0; padding-left: 20px; }
