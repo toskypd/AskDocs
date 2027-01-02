@@ -4,11 +4,15 @@
 # from those images and must answer a question with a source before anything is pushed. arm64 is added to
 # the published images only if its build and that test pass; otherwise the tag ships amd64 alone and the
 # run summary says why.
+#
+# Dry run: start it by hand (Actions > Images > Run workflow). It builds and tests both architectures with the
+# version docker-compose.try.yml pins, and pushes and publishes nothing. Run it before tagging a release.
 name: Images
 
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,14 +29,19 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      packages: write
+      packages: write # used only on a tag; a dry run pushes nothing
     env:
       REPO: ghcr.io/${{ github.repository_owner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Version from the tag, and the compose file must pin it
+      - name: Version from the tag (or, in a dry run, from the compose file), which must pin it
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(grep -o 'askdocs-server:[0-9][0-9.]*' docker-compose.try.yml | head -1 | cut -d: -f2)"
+            echo "Dry run: building $version; nothing will be pushed." >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
           test "$(grep -c "askdocs-[a-z-]*:$version\b" docker-compose.try.yml)" -eq 3 \
             || { echo "docker-compose.try.yml must pin all three images to $version" >&2; exit 1; }
@@ -51,6 +60,7 @@ jobs:
         run: docker compose -f docker-compose.try.yml logs --tail 200
       - run: docker compose -f docker-compose.try.yml down -v
       - name: Push ${{ matrix.arch }} images
+        if: github.event_name == 'push'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           for image in server web docs-ai; do
@@ -60,7 +70,7 @@ jobs:
 
   publish:
     needs: build
-    if: ${{ !cancelled() }}
+    if: ${{ github.event_name == 'push' && !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
