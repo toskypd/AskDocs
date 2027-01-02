@@ -97,7 +97,8 @@ input:focus-visible {
   text-transform: uppercase;
 }
 h1 {
-  font-size: clamp(27px, 5.2vw, 52px);
+  /* Fits on one line at desktop widths even in wide fonts such as DejaVu Sans (common on Linux). */
+  font-size: clamp(27px, calc(4.4vw - 8px), 48px);
   line-height: 1.08;
   margin: 0 0 10px;
   letter-spacing: -0.025em;
