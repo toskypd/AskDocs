@@ -119,6 +119,7 @@ export function chatRoutes(deps: AppDeps): Router {
       assistantName: project.assistantName,
       welcomeMessage: project.welcomeMessage,
       suggestedQuestions: project.suggestedQuestions,
+      ...(deps.ai.provider === 'fake' && { offline: true }),
     });
   });
 

@@ -101,6 +101,14 @@ async function start(script: HTMLScriptElement) {
     const welcome = el('div', { class: 'msg bot' });
     welcome.append(renderAnswer(config.welcomeMessage));
     log.append(welcome);
+    if (config.offline)
+      log.append(
+        el(
+          'div',
+          { class: 'meta', 'data-testid': 'widget-offline' },
+          'Offline demo mode: answers are quoted passages from the documents, not written by an AI.',
+        ),
+      );
     if (saved.turns.length === 0 && config.suggestedQuestions.length) {
       const list = el('div', { class: 'suggestions' });
       for (const q of config.suggestedQuestions) {

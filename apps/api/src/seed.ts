@@ -1,4 +1,5 @@
 // Local demo data: an owner you can sign in as, with one project. Refuses to run in production.
+import { DEMO_LOGIN } from '@askdocs/contracts';
 import { createDeps } from './deps.ts';
 
 const deps = createDeps();
@@ -6,8 +7,7 @@ if (deps.env.NODE_ENV === 'production') {
   console.error('Refusing to seed demo data in production.');
   process.exit(1);
 }
-const email = 'demo@example.com';
-const password = 'demo-password';
+const { email, password } = DEMO_LOGIN;
 const existing = await deps.db.user.findUnique({ where: { email } });
 if (!existing) {
   await deps.auth.api.signUpEmail({ body: { email, password, name: 'Demo Owner' } });
