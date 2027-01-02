@@ -5,6 +5,8 @@ import {
   type DemoQuestion,
   docLink,
   FEATURED,
+  matchesLabel,
+  QUESTION_GROUPS,
   replayPlan,
   searchQuestions,
   validateDemoData,
@@ -102,5 +104,24 @@ describe('validateDemoData', () => {
       questions: sample.questions.filter((x: DemoQuestion) => x.question !== FEATURED[4]),
     };
     expect(() => validateDemoData(broken)).toThrow(/featured question missing/);
+  });
+});
+
+describe('question groups', () => {
+  it('keeps the six questions in order under the three labels', () => {
+    expect(QUESTION_GROUPS.map((g) => g.label)).toEqual([
+      'Ask about the documents',
+      'Not in the documents',
+      'Try to trick it',
+    ]);
+    expect(FEATURED).toHaveLength(6);
+    expect(FEATURED[4]).toBe('Do you integrate with Shopify?');
+  });
+});
+
+describe('matchesLabel', () => {
+  it('uses the right verb for one and for many', () => {
+    expect(matchesLabel(1)).toBe('1 saved question matches');
+    expect(matchesLabel(3)).toBe('3 saved questions match');
   });
 });

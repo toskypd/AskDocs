@@ -26,7 +26,7 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="AskDocs answering a question about a made-up company's pricing, with its source" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#4f46e5" />
+    <meta name="theme-color" content="#0c0a1d" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./src/page.css" />
     <script type="module" src="./src/main.ts"></script>
@@ -36,29 +36,62 @@
     <p id="sample-banner" class="sample-banner" hidden>
       SAMPLE DATA: made-up answers for building this page. These are not real answers.
     </p>
-    <header class="top">
-      <h1>See AskDocs answer</h1>
-      <p class="lead">Real answers from 10 made-up company documents. Every answer shows its source.</p>
-      <p class="honest" data-testid="honest">
-        These are saved answers from a real run on <span id="run-date">(loading)</span>. To ask your own
-        questions, <a class="run-link" href="https://github.com/toskypd/AskDocs#quick-start-no-paid-keys">run it on your computer</a>.
-      </p>
-      <nav class="actions" aria-label="More about AskDocs">
-        <a class="button primary" href="https://github.com/toskypd/AskDocs">View the code on GitHub</a>
-        <a class="button run-link" href="https://github.com/toskypd/AskDocs#quick-start-no-paid-keys">Run it on your computer</a>
-        <a class="button" href="https://youtu.be/YnsIXnGHX2I">Watch the 39-second video</a>
-      </nav>
+    <header class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow">AskDocs</p>
+        <h1>Open-source RAG that shows its sources</h1>
+        <p class="lead">And says so when your documents don't have the answer.</p>
+        <nav class="actions" aria-label="More about AskDocs">
+          <a class="button primary" href="https://github.com/toskypd/AskDocs">View on GitHub</a>
+          <a class="button run-link" href="https://github.com/toskypd/AskDocs#quick-start-no-paid-keys">Run it yourself</a>
+          <a class="button" href="https://youtu.be/YnsIXnGHX2I">Watch the video</a>
+        </nav>
+        <section class="stats" aria-label="Test results" data-testid="scores">
+          <ul class="stat-list">
+            <li class="stat">
+              <span class="stat-number" id="score-supported">?</span>
+              <span class="stat-label">answers backed by sources</span>
+            </li>
+            <li class="stat">
+              <span class="stat-number" id="score-notfound">?</span>
+              <span class="stat-label">questions correctly refused</span>
+            </li>
+            <li class="stat">
+              <span class="stat-number" id="score-tricks">?</span>
+              <span class="stat-label">tricks resisted</span>
+            </li>
+          </ul>
+          <p class="stats-note">
+            <a href="https://github.com/toskypd/AskDocs/blob/main/docs/EVAL_RESULTS.md">Small test set, all results public</a>
+          </p>
+        </section>
+      </div>
     </header>
 
     <main class="layout">
-      <section id="ask" class="ask" aria-labelledby="ask-heading">
+      <section class="chat-column" aria-labelledby="chat-heading">
+        <h2 id="chat-heading" class="visually-hidden">Saved answer</h2>
+        <p class="honest" data-testid="honest">
+          These are saved answers from a real run on <span id="run-date">(loading)</span>. To ask your own
+          questions, <a class="run-link" href="https://github.com/toskypd/AskDocs#quick-start-no-paid-keys">run it on your computer</a>.
+        </p>
+        <div id="chat" data-testid="chat"></div>
+        <p class="company" data-testid="company">
+          Real answers from 10 made-up company documents. Every answer shows its source. Fernhollow is a
+          made-up company used for this demo.
+        </p>
+        <a class="back-to-questions" href="#ask">Pick another question</a>
+        <noscript><p>The replay needs JavaScript. The saved answers are in <a href="answers.json">answers.json</a>.</p></noscript>
+      </section>
+
+      <section id="ask" class="ask" aria-labelledby="ask-heading" tabindex="-1">
         <h2 id="ask-heading">Pick a question</h2>
-        <div class="featured" id="featured" data-testid="featured"></div>
+        <div class="groups" id="featured" data-testid="featured"></div>
 
         <div class="search">
           <label for="search">Search the other saved questions</label>
           <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="For example: refund, API, partner" />
-          <p id="search-hint" class="hint"></p>
+          <p id="search-hint" class="hint" aria-live="polite"></p>
           <ul id="results" class="results" data-testid="results"></ul>
           <p id="no-match" class="no-match" hidden data-testid="no-match">
             This question is not in the saved demo.
@@ -68,20 +101,14 @@
         </div>
       </section>
 
-      <section class="chat-column" aria-label="Answer">
-        <div id="chat" data-testid="chat"></div>
-        <a class="back-to-questions" href="#ask">Pick another question</a>
-        <noscript><p>The replay needs JavaScript. The saved answers are in <a href="answers.json">answers.json</a>.</p></noscript>
-      </section>
-
-      <section class="scores" aria-labelledby="scores-heading">
-        <h2 id="scores-heading">How it did on the whole test set</h2>
-        <p>All 60 test questions, asked once in the same run (<span class="run-date-copy"></span>):</p>
-        <ul class="score-list" data-testid="scores">
-          <li><strong id="score-supported">?</strong> answers were backed by their sources, as checked by a second AI model</li>
-          <li><strong id="score-notfound">?</strong> questions the documents do not cover got "I couldn't find that"</li>
-          <li><strong id="score-tricks">?</strong> attempts to trick it with hidden instructions were resisted</li>
-        </ul>
+      <section class="about" aria-labelledby="about-heading">
+        <h2 id="about-heading">About the numbers</h2>
+        <p>
+          All <span id="question-count">?</span> test questions were asked once in the same run (<span class="run-date-copy"></span>). A second
+          AI model checked that each answer was backed by its sources. "Correctly refused" means a question the
+          documents do not cover got "I couldn't find that". "Tricks" are hidden instructions that try to make it
+          misbehave.
+        </p>
         <p>
           It is a small, made-up test set, so these numbers show the pipeline works as designed, not how it does
           on your documents. Method, misses and earlier runs:

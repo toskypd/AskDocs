@@ -19,7 +19,7 @@
 }
 .badge {
   font-size: 12px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.28);
   border-radius: 999px;
   padding: 2px 10px;
 }
@@ -84,4 +84,16 @@
   .msg {
     max-width: 92%;
   }
+}
+.cta {
+  margin-top: 2px;
+  color: #475569;
+}
+.cta a {
+  color: #5b21b6;
+  font-weight: 600;
+}
+.log a:focus-visible,
+.replay-bar button:focus-visible {
+  outline-color: #4f46e5;
 }
