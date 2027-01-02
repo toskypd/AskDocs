@@ -81,11 +81,11 @@ input:focus-visible {
 .hero-inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 44px 24px 28px;
+  padding: 28px 24px 22px;
 }
 .eyebrow {
   display: inline-block;
-  margin: 0 0 14px;
+  margin: 0 0 10px;
   padding: 3px 12px;
   border: 1px solid #4c3d8f;
   border-radius: 999px;
@@ -105,8 +105,18 @@ h1 {
 }
 .lead {
   font-size: clamp(16px, 2.2vw, 20px);
-  margin: 0 0 22px;
+  margin: 0 0 16px;
   color: var(--hero-muted);
+}
+.recorded {
+  display: inline-block;
+  margin: -6px 0 16px;
+  padding: 4px 12px;
+  border: 1px solid #4c3d8f;
+  border-radius: 8px;
+  background: rgba(12, 10, 29, 0.6);
+  color: var(--hero-ink);
+  font-size: 14px;
 }
 .hero a {
   color: var(--hero-ink);
@@ -150,8 +160,8 @@ h1 {
 
 /* Three results from the data file, right under the heading. */
 .stats {
-  margin-top: 28px;
-  padding-top: 20px;
+  margin-top: 20px;
+  padding-top: 14px;
   border-top: 1px solid #2e2a4f;
 }
 .stat-list {
@@ -364,6 +374,11 @@ h2 {
   }
   .lead {
     margin-bottom: 14px;
+  }
+  .recorded {
+    margin: -6px 0 12px;
+    padding: 3px 10px;
+    font-size: 13px;
   }
   .actions {
     display: grid;

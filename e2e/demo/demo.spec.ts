@@ -111,6 +111,11 @@ test("the page says what it is, with this run's date and numbers", async ({ page
   await expect(top.getByText('AskDocs', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open-source RAG that shows its sources');
   await expect(top.getByText("And says so when your documents don't have the answer.")).toBeVisible();
+  // Near the top: these are recorded answers, not a live AI.
+  await expect(top.getByTestId('recorded')).toHaveText(
+    `Recorded answers from a real run on ${data.run.date}, not a live AI.`,
+  );
+  await expect(top.getByTestId('recorded')).toBeInViewport();
   await expect(top.getByRole('link', { name: 'View on GitHub' })).toHaveAttribute('href', REPO);
   await expect(top.getByRole('link', { name: 'View on GitHub' })).toHaveClass(/primary/);
   await expect(top.getByRole('link', { name: 'Run it yourself' })).toHaveAttribute(

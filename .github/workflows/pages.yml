@@ -1,6 +1,8 @@
 # Publishes the no-server demo page (apps/demo) to GitHub Pages at https://toskypd.github.io/AskDocs/.
-# Runs only when started by hand (Actions > Pages > Run workflow). It builds from the saved real answers in
-# apps/demo/data/answers.json, refuses sample data, and runs the page's browser tests before publishing.
+# Runs only when started by hand (Actions > Pages > Run workflow), and only from main. It builds from the saved
+# real answers in apps/demo/data/answers.json, refuses sample data, and runs the page's browser tests before
+# publishing. It uses no secrets: the build job can only read the code, and only the deploy job may write to
+# Pages (with a short-lived OIDC token, which GitHub Pages requires).
 name: Pages
 
 on:
@@ -15,10 +17,12 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: pnpm }
@@ -30,7 +34,6 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - name: Build and test the page (desktop and phone)
         run: pnpm test:demo
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with: { path: apps/demo/dist }
       - if: failure()
@@ -39,6 +42,7 @@ jobs:
 
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
