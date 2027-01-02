@@ -9,6 +9,8 @@ interface Methods {
   google: boolean;
   email: boolean;
   productName: string;
+  /** Sent only by an offline, non-production server that has the demo account. */
+  demoLogin?: { email: string; password: string };
 }
 
 function LoginForm() {
@@ -26,6 +28,15 @@ function LoginForm() {
       .then(setMethods)
       .catch(() => setError('Cannot reach the server.'));
   }, []);
+
+  async function signInAsDemo(demo: { email: string; password: string }) {
+    setBusy(true);
+    setError(null);
+    const result = await authClient.signIn.email({ email: demo.email, password: demo.password });
+    setBusy(false);
+    if (result.error) setError(result.error.message ?? 'Sign-in failed.');
+    else window.location.href = next;
+  }
 
   async function submitEmail(e: FormEvent) {
     e.preventDefault();
@@ -46,6 +57,25 @@ function LoginForm() {
       <Card className="space-y-4">
         {!methods && !error && <Spinner />}
         {error && <ErrorBox message={error} />}
+        {methods?.demoLogin && (
+          <div
+            className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3"
+            data-testid="demo-login"
+          >
+            <p className="text-sm text-indigo-950">
+              Local demo: sign in as <strong>{methods.demoLogin.email}</strong> with the password{' '}
+              <strong>{methods.demoLogin.password}</strong>. It is shown because this server runs offline on
+              your computer.
+            </p>
+            <Button
+              className="w-full"
+              disabled={busy}
+              onClick={() => methods.demoLogin && void signInAsDemo(methods.demoLogin)}
+            >
+              Use demo login
+            </Button>
+          </div>
+        )}
         {methods?.google && (
           <Button
             className="w-full"

@@ -1,0 +1,175 @@
+# Try AskDocs on your computer with ready-made images: no Node.js, no pnpm, no parser build.
+#   docker compose -f docker-compose.try.yml up -d --wait
+# then open http://localhost:3000 and sign in as demo@example.com / demo-password.
+# Port 3000 or 4000 taken? Put WEB_PORT=3300 and API_PORT=4300 (any free ports) in .env first.
+#
+# LOCAL TRIAL ONLY. The demo login has a published password, so every port is bound to 127.0.0.1 and
+# nothing here is meant for a server (use docker-compose.prod.yml and docs/DEPLOYMENT.md for that).
+#
+# It starts in the free offline mode: "answers" are passages quoted from the documents, not written by an
+# AI. For real answers, put these two lines in a file named .env next to this one and run the command again:
+#   AI_PROVIDER=live
+#   OPENROUTER_API_KEY=<your key from openrouter.ai>
+# The sample documents are then processed again with real embeddings (a fraction of a cent).
+name: askdocs-try
+
+x-version: &server-image ghcr.io/toskypd/askdocs-server:0.2.0
+
+x-env: &env
+  NODE_ENV: development # enables the demo login and offline mode; never use this compose file on a server
+  PRODUCT_NAME: AskDocs
+  APP_URL: http://localhost:${WEB_PORT:-3000}
+  API_URL: http://localhost:${API_PORT:-4000}
+  DATABASE_URL: postgresql://askdocs:askdocs@postgres:5432/askdocs
+  REDIS_URL: redis://valkey:6379
+  QDRANT_URL: http://qdrant:6333
+  DOCS_AI_URL: http://docs-ai:8000
+  STORAGE_DRIVER: local
+  STORAGE_LOCAL_DIR: /data/files
+  LOG_LEVEL: warn
+  AI_PROVIDER: ${AI_PROVIDER:-fake}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  CHAT_MODEL: ${CHAT_MODEL:-deepseek/deepseek-v4.1-flash}
+  CHAT_FALLBACK_MODELS: ${CHAT_FALLBACK_MODELS:-anthropic/claude-haiku-5.5}
+  REWRITE_MODEL: ${REWRITE_MODEL:-deepseek/deepseek-v4.1-flash}
+
+# Node services read the two generated secrets (created once by "setup", kept in the data volume).
+x-with-secrets: &with-secrets ["sh", "-c", '. /data/.secrets/env && exec "$@"', "--"]
+
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment: { POSTGRES_USER: askdocs, POSTGRES_PASSWORD: askdocs, POSTGRES_DB: askdocs }
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U askdocs"], interval: 2s, timeout: 3s, retries: 30 }
+
+  valkey:
+    image: valkey/valkey:8.1.13-alpine
+    command: ["valkey-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [valkey-data:/data]
+    healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 2s, timeout: 3s, retries: 30 }
+
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    volumes: [qdrant-data:/qdrant/storage]
+    healthcheck:
+      {
+        test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"],
+        interval: 2s,
+        timeout: 3s,
+        retries: 30,
+      }
+
+  # One-shot: secrets (first start only), database migrations, demo login, sample documents queued.
+  setup:
+    image: *server-image
+    environment:
+      <<: *env
+      SAMPLES_DIR: /samples
+    volumes: [data:/data, ./evals/corpus:/samples:ro]
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        if [ ! -s /data/.secrets/env ]; then
+          mkdir -p /data/.secrets
+          node -e "const h=()=>require('node:crypto').randomBytes(32).toString('hex');require('node:fs').writeFileSync('/data/.secrets/env','export DOCS_AI_TOKEN='+h()+'\nexport BETTER_AUTH_SECRET='+h()+'\n')"
+        fi
+        . /data/.secrets/env
+        cd /app/packages/db && node_modules/.bin/prisma migrate deploy
+        cd /app && node apps/api/src/try-setup.ts load
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+      valkey: { condition: service_healthy }
+      qdrant: { condition: service_healthy }
+
+  docs-ai:
+    image: ghcr.io/toskypd/askdocs-docs-ai:0.2.0
+    entrypoint: ["sh", "-c", ". /data/.secrets/env && exec python -m docs_ai.app"]
+    volumes: [data:/data:ro]
+    mem_limit: 3g
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  api:
+    image: *server-image
+    environment: *env
+    entrypoint: *with-secrets
+    command: ["node", "apps/api/src/server.ts"]
+    volumes: [data:/data]
+    ports: ["127.0.0.1:${API_PORT:-4000}:4000"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  worker:
+    image: *server-image
+    environment:
+      <<: *env
+      WORKER_HEALTH_PORT: "4091"
+    entrypoint: *with-secrets
+    command: ["node", "apps/worker/src/main.ts"]
+    volumes: [data:/data]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4091/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      docs-ai: { condition: service_healthy }
+
+  # One-shot: waits until every sample document is processed, so "up --wait" returns with them ready.
+  ready:
+    image: *server-image
+    environment: *env
+    entrypoint: *with-secrets
+    command: ["node", "apps/api/src/try-setup.ts", "wait"]
+    volumes: [data:/data]
+    restart: "no"
+    depends_on:
+      worker: { condition: service_healthy }
+
+  web:
+    image: ghcr.io/toskypd/askdocs-web:0.2.0
+    environment:
+      API_URL: http://api:4000
+      PRODUCT_NAME: AskDocs
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      api: { condition: service_healthy }
+      ready: { condition: service_completed_successfully }
+
+volumes:
+  postgres-data:
+  valkey-data:
+  qdrant-data:
+  data:

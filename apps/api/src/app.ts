@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { AiClients } from '@askdocs/ai';
-import { type DocumentJobData, emailSignInEnabled, type ServerEnv } from '@askdocs/contracts';
+import { DEMO_LOGIN, type DocumentJobData, emailSignInEnabled, type ServerEnv } from '@askdocs/contracts';
 import { type AppMetrics, tokenMatches } from '@askdocs/core';
 import type { Db } from '@askdocs/db';
 import type { SearchIndex } from '@askdocs/search';
@@ -86,12 +86,23 @@ export function createApp(deps: AppDeps): Express {
   app.use(express.json({ limit: '100kb' }));
 
   // Lets the sign-in page show only the methods that are turned on.
-  app.get('/v1/auth-methods', (_req, res) => {
+  app.get('/v1/auth-methods', async (_req, res) => {
+    const offline = deps.ai.provider === 'fake';
+    // The demo password is public: offer it only when this server runs offline, outside production, with
+    // email sign-in on and the demo account actually created (db:seed or docker-compose.try.yml).
+    const demoLogin =
+      offline &&
+      deps.env.NODE_ENV !== 'production' &&
+      emailSignInEnabled(deps.env) &&
+      Boolean(await deps.db.user.findUnique({ where: { email: DEMO_LOGIN.email }, select: { id: true } }));
     res.json({
       google: Boolean(deps.env.GOOGLE_CLIENT_ID),
       email: emailSignInEnabled(deps.env),
       testLogin: deps.env.E2E_TEST_LOGIN && deps.env.NODE_ENV !== 'production',
       productName: deps.env.PRODUCT_NAME,
+      // Offline mode: the admin panel says on every page that answers are quoted, not written by an AI.
+      offline,
+      ...(demoLogin && { demoLogin: DEMO_LOGIN }),
     });
   });
 

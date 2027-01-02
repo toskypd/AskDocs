@@ -39,6 +39,8 @@ export interface WidgetConfig {
   assistantName: string;
   welcomeMessage: string;
   suggestedQuestions: string[];
+  /** The server runs without AI models: answers quote the documents instead of being written. */
+  offline?: true;
 }
 
 export interface AskDocsOptions {
