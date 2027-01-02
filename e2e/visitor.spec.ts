@@ -86,6 +86,8 @@ test('visitor: streamed answer with source, follow-up, page change, honest "not 
   await page.getByRole('button', { name: /Open chat/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('button', { name: 'How do refunds work?' })).toBeVisible();
+  // The browser tests run offline (fake AI), and the widget says so.
+  await expect(page.getByTestId('widget-offline')).toContainText('not written by an AI');
 
   const first = await ask(page, 'How long are refunds available on the Pro plan?');
   await expect(first).toContainText('30 days');

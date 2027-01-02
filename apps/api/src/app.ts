@@ -92,6 +92,8 @@ export function createApp(deps: AppDeps): Express {
       email: emailSignInEnabled(deps.env),
       testLogin: deps.env.E2E_TEST_LOGIN && deps.env.NODE_ENV !== 'production',
       productName: deps.env.PRODUCT_NAME,
+      // Offline mode: the admin panel says on every page that answers are quoted, not written by an AI.
+      offline: deps.ai.provider === 'fake',
     });
   });
 

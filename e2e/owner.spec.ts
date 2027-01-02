@@ -140,6 +140,21 @@ test('owner: test chat notes an answer that cites no source', async ({ page }) =
   await expect(cited.getByTestId('uncited')).toHaveCount(0);
 });
 
+test('owner: offline mode says on screen that answers are quoted, not AI-written', async ({ page }) => {
+  await page.goto('/login');
+  await expect(page.getByTestId('offline-notice')).toContainText('not written by an AI');
+  const login = await page.request.post('/v1/test-login', {
+    data: { email: `offline-${Date.now()}@example.com` },
+  });
+  expect(login.ok()).toBe(true);
+  await page.goto('/projects');
+  await expect(page.getByTestId('offline-notice')).toBeVisible();
+  await expect(page.getByTestId('offline-notice').getByRole('link')).toHaveAttribute(
+    'href',
+    /#using-real-models$/,
+  );
+});
+
 test('owner: every screen works on a phone @phone', async ({ page }) => {
   await page.request.post('/v1/test-login', { data: { email: `phone-${Date.now()}@example.com` } });
   await page.goto('/projects');

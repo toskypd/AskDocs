@@ -549,6 +549,15 @@ describe('chat API', () => {
     expect(text).toContain('askdocs_http_requests_total{method="POST",route="/v1/chat",status="2xx"}');
   });
 
+  it('says when it runs offline (fake AI), so the screens can warn that answers are only quoted', async () => {
+    const methods = await (await fetch(`${stack.baseUrl}/v1/auth-methods`)).json();
+    expect(methods.offline).toBe(true);
+    const config = await (
+      await fetch(`${stack.baseUrl}/v1/widget/config`, { headers: { authorization: `Bearer ${skA}` } })
+    ).json();
+    expect(config.offline).toBe(true);
+  });
+
   it('rejects questions over 2,000 characters', async () => {
     const { status, json } = await askJson(skA, 'x'.repeat(2001));
     expect(status).toBe(400);
