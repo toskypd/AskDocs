@@ -307,6 +307,20 @@ test('search finds other saved questions, shows a follow-up with its earlier tur
   await expect(page.locator('[aria-current="true"]')).toHaveCount(0);
 });
 
+test('a search typed before the saved answers arrive still finds them', async ({ page }) => {
+  // A slow connection: answers.json arrives a second after the visitor starts typing.
+  await page.route('**/answers.json', async (route) => {
+    await new Promise((r) => setTimeout(r, 1000));
+    await route.continue();
+  });
+  await page.goto('./');
+  const other = data.questions.find(
+    (q) => !FEATURED.includes(q.question) && !q.history.length,
+  ) as DemoQuestion;
+  await page.getByLabel('Search the other saved questions').fill(other.question);
+  await expect(page.getByTestId('search-result').filter({ hasText: other.question })).toHaveCount(1);
+});
+
 test('the search says how many saved questions match, in plain English', async ({ page }) => {
   await page.goto('./');
   const search = page.getByLabel('Search the other saved questions');
@@ -350,6 +364,8 @@ test('every source document opens or downloads from this site', async ({ page, r
 
 test('works with the keyboard alone, with a visible focus ring', async ({ page }) => {
   await page.goto('./');
+  // The question buttons are drawn from the saved answers; a visitor tabs to them once they are there.
+  await expect(page.getByTestId('featured-question').first()).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to the questions' })).toBeFocused();
   await page.keyboard.press('Enter');
