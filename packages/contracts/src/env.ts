@@ -169,3 +169,9 @@ export function emailAllowed(email: string, allowed: string[]): boolean {
 export function emailSignInEnabled(env: Pick<ServerEnv, 'NODE_ENV' | 'GOOGLE_CLIENT_ID'>): boolean {
   return env.NODE_ENV !== 'production' && !env.GOOGLE_CLIENT_ID;
 }
+
+/**
+ * The local demo account (created by `pnpm db:seed` and by docker-compose.try.yml). Its password is public, so
+ * the sign-in page offers it only on an offline, non-production server where the account exists.
+ */
+export const DEMO_LOGIN = { email: 'demo@example.com', password: 'demo-password' } as const;

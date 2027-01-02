@@ -1,4 +1,5 @@
 import { createFakeChatModel } from '@askdocs/ai';
+import { DEMO_LOGIN } from '@askdocs/contracts';
 import { STALE_RESERVATION_MS } from '@askdocs/core';
 import { usageRepo } from '@askdocs/db';
 import { answerText, readSse } from '@askdocs/testkit';
@@ -556,6 +557,34 @@ describe('chat API', () => {
       await fetch(`${stack.baseUrl}/v1/widget/config`, { headers: { authorization: `Bearer ${skA}` } })
     ).json();
     expect(config.offline).toBe(true);
+  });
+
+  it('offers the public demo login only offline, outside production, once the demo account exists', async () => {
+    const methods = async () => (await fetch(`${stack.baseUrl}/v1/auth-methods`)).json();
+    expect(await methods()).not.toHaveProperty('demoLogin'); // no demo account yet
+    await stack.deps.auth.api.signUpEmail({
+      body: { email: DEMO_LOGIN.email, password: DEMO_LOGIN.password, name: 'Demo Owner' },
+    });
+    expect((await methods()).demoLogin).toEqual(DEMO_LOGIN);
+
+    // With real models the demo login is never offered, even though the account exists.
+    const ai = stack.deps.ai as { provider: 'fake' | 'live' };
+    ai.provider = 'live';
+    try {
+      const live = await methods();
+      expect(live.offline).toBe(false);
+      expect(live).not.toHaveProperty('demoLogin');
+    } finally {
+      ai.provider = 'fake';
+    }
+    // Nor in production.
+    const env = stack.deps.env as { NODE_ENV: string };
+    env.NODE_ENV = 'production';
+    try {
+      expect(await methods()).not.toHaveProperty('demoLogin');
+    } finally {
+      env.NODE_ENV = 'test';
+    }
   });
 
   it('rejects questions over 2,000 characters', async () => {

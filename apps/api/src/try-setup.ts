@@ -6,14 +6,14 @@ import { createHash } from 'node:crypto';
 import { copyFile, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DEMO_LOGIN } from '@askdocs/contracts';
 import { detectFileType, uuidV7 } from '@askdocs/core';
 import { documentRepo } from '@askdocs/db';
 import { storageKeys } from '@askdocs/storage';
 import { createDeps } from './deps.ts';
 import { enqueueDocument } from './routes/documents.ts';
 
-const EMAIL = 'demo@example.com';
-const PASSWORD = 'demo-password';
+const { email: EMAIL, password: PASSWORD } = DEMO_LOGIN;
 const PROJECT = 'Fernhollow Cloud (sample documents)';
 const WAIT_MS = 15 * 60_000;
 

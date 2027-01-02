@@ -155,6 +155,30 @@ test('owner: offline mode says on screen that answers are quoted, not AI-written
   );
 });
 
+test('owner: an offline server offers the demo login, and the button signs in', async ({ page }) => {
+  // The demo account, as db:seed and docker-compose.try.yml create it (already there on a second run).
+  await page.request.post('/api/auth/sign-up/email', {
+    data: { email: 'demo@example.com', password: 'demo-password', name: 'Demo Owner' },
+  });
+  await page.goto('/login');
+  await expect(page.getByTestId('demo-login')).toContainText('demo@example.com');
+  await page.getByRole('button', { name: 'Use demo login' }).click();
+  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+});
+
+test('owner: no demo login on the sign-in page unless the server offers it', async ({ page }) => {
+  // As a server with real models (or in production) answers: no demoLogin field.
+  await page.route('**/v1/auth-methods', (route) =>
+    route.fulfill({
+      json: { google: false, email: true, testLogin: false, productName: 'AskDocs', offline: false },
+    }),
+  );
+  await page.goto('/login');
+  await expect(page.getByLabel('Email')).toBeVisible();
+  await expect(page.getByTestId('demo-login')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Use demo login' })).toHaveCount(0);
+});
+
 test('owner: every screen works on a phone @phone', async ({ page }) => {
   await page.request.post('/v1/test-login', { data: { email: `phone-${Date.now()}@example.com` } });
   await page.goto('/projects');
