@@ -109,6 +109,30 @@ test("the page says what it is, with this run's date and numbers", async ({ page
   await page.goto('./');
   const top = page.getByRole('banner');
   await expect(top.getByText('AskDocs', { exact: true })).toBeVisible();
+  // Who built it, near the top and on the first screen.
+  const byline = top.getByRole('link', { name: 'Built by Pankaj Kumar' });
+  await expect(byline).toHaveAttribute('href', 'https://pankajkumarpd.vercel.app');
+  await expect(byline).toBeInViewport();
+  const author = page.getByTestId('author');
+  await expect(author.getByRole('link', { name: 'Pankaj Kumar' })).toHaveAttribute(
+    'href',
+    'https://pankajkumarpd.vercel.app',
+  );
+  await expect(author.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
+    'href',
+    'https://github.com/toskypd',
+  );
+  await expect(author.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute(
+    'href',
+    'https://www.linkedin.com/in/pankajkumarpd/',
+  );
+  // The description and share tags use the same careful wording as the page.
+  for (const sel of ['meta[name="description"]', 'meta[property="og:description"]'])
+    await expect(page.locator(sel)).toHaveAttribute(
+      'content',
+      /Answers found in the documents show their source\./,
+    );
+  expect(await page.content()).not.toContain('Every answer shows its source');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Open-source RAG that shows its sources');
   await expect(top.getByText("And says so when your documents don't have the answer.")).toBeVisible();
   // Near the top: these are recorded answers, not a live AI.
@@ -130,7 +154,7 @@ test("the page says what it is, with this run's date and numbers", async ({ page
     `These are saved answers from a real run on ${data.run.date}. To ask your own questions, run it on your computer.`,
   );
   await expect(page.getByTestId('company')).toHaveText(
-    'Real answers from 10 made-up company documents. Every answer shows its source. Fernhollow is a made-up company used for this demo.',
+    'Real answers from 10 made-up company documents. Answers found in the documents show their source. Fernhollow is a made-up company used for this demo.',
   );
   // The three numbers come from the data file.
   const t = data.run.totals;
@@ -432,7 +456,8 @@ test('text and focus rings have enough contrast (WCAG AA)', async ({ page }) => 
 test('the page has no horizontal scroll and readable buttons', async ({ page }) => {
   await page.goto('./');
   // The three top buttons stay on one line; on a phone the video button reads "Video".
-  const top = page.getByRole('banner').getByRole('link');
+  const top = page.getByRole('navigation', { name: 'More about AskDocs' }).getByRole('link');
+  await expect(top).toHaveCount(3);
   const video = page.getByRole('link', { name: 'Watch the video' });
   const narrow = (page.viewportSize()?.width ?? 0) < 640;
   await expect(video).toHaveText(narrow ? 'Video' : 'Watch the video', { useInnerText: true });
