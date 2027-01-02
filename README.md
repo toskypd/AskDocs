@@ -5,6 +5,8 @@
 
 AskDocs turns your documents into a chat assistant for your website that answers only from them.
 
+**[See it answer (no install)](https://toskypd.github.io/AskDocs/)**: recorded answers from one real run of 60 test questions over 10 made-up company documents. Answers found in the documents show their source.
+
 ![An owner uploads four documents and tests the chat (an answer with its source, a follow-up, an honest "not found"), then a visitor asks the widget on a website](docs/demo.gif)
 
 <sub>Real models (DeepSeek V4.1 Flash, `text-embedding-3-small`), made-up company documents; document processing is shown 6× faster. Re-record with `scripts/record-demo.ts`.</sub>
