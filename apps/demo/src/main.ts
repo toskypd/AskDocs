@@ -240,7 +240,7 @@ function start(data: DemoData) {
   const hint = byId('search-hint');
   const others = data.questions.length - FEATURED.length;
   hint.textContent = `${others} more saved questions`;
-  input.addEventListener('input', () => {
+  const search = () => {
     const found = searchQuestions(data.questions, input.value, FEATURED);
     results.replaceChildren();
     const none = Boolean(input.value.trim()) && found.length === 0;
@@ -261,7 +261,10 @@ function start(data: DemoData) {
       li.append(b);
       results.append(li);
     }
-  });
+  };
+  input.addEventListener('input', search);
+  // Someone may have typed before the saved answers arrived (on a slow connection): search for it now.
+  if (input.value.trim()) search();
 }
 
 load()
